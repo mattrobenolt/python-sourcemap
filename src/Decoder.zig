@@ -2,9 +2,9 @@
 //! Derived from the Python decoder, which is based on martine/python-sourcemap.
 
 const std = @import("std");
-const ArrayList = std.ArrayList;
 const math = std.math;
 const Allocator = std.mem.Allocator;
+const MultiArrayList = std.MultiArrayList;
 const testing = std.testing;
 
 const Token = @import("Token.zig");
@@ -54,7 +54,7 @@ pub fn decode(
     self: *Decoder,
     allocator: Allocator,
     mappings: []const u8,
-    tokens: *ArrayList(Token),
+    tokens: *MultiArrayList(Token),
 ) Error!u32 {
     for (mappings) |byte| {
         const code = decode_table[byte];
@@ -92,7 +92,7 @@ fn digit(self: *Decoder, code: u8) !void {
 fn finishSegment(
     self: *Decoder,
     allocator: Allocator,
-    tokens: *ArrayList(Token),
+    tokens: *MultiArrayList(Token),
 ) Error!void {
     if (self.field_count == 0 and self.value == 0 and self.shift == 0) return;
     if (self.value != 0 or self.shift != 0) return error.LeftoverVlq;
@@ -158,31 +158,31 @@ fn addChecked(left: i64, right: i64) !i64 {
 
 test "decode simple mappings" {
     var decoder: Decoder = .init(1, 0);
-    var tokens: ArrayList(Token) = .empty;
+    var tokens: MultiArrayList(Token) = .empty;
     defer tokens.deinit(testing.allocator);
 
     const line_count = try decoder.decode(testing.allocator, "AAAA,KAAA;AAAA,KAAA", &tokens);
     try testing.expectEqual(@as(u32, 2), line_count);
-    try testing.expectEqual(@as(usize, 4), tokens.items.len);
+    try testing.expectEqual(@as(usize, 4), tokens.len);
 
-    const first = tokens.items[0];
+    const first = tokens.get(0);
     try testing.expectEqual(@as(u32, 0), first.dst_line);
     try testing.expectEqual(@as(u32, 0), first.dst_col);
     try testing.expectEqual(@as(i32, 0), first.src_id);
     try testing.expectEqual(@as(i32, -1), first.name_id);
 
-    const fourth = tokens.items[3];
+    const fourth = tokens.get(3);
     try testing.expectEqual(@as(u32, 1), fourth.dst_line);
     try testing.expectEqual(@as(u32, 5), fourth.dst_col);
 }
 
 test "decode unmapped segment keeps original position" {
     var decoder: Decoder = .init(1, 1);
-    var tokens: ArrayList(Token) = .empty;
+    var tokens: MultiArrayList(Token) = .empty;
     defer tokens.deinit(testing.allocator);
 
     _ = try decoder.decode(testing.allocator, "AAAA;A", &tokens);
-    const unmapped = tokens.items[1];
+    const unmapped = tokens.get(1);
     try testing.expectEqual(@as(i32, -1), unmapped.src_id);
     try testing.expectEqual(@as(i32, -1), unmapped.name_id);
     try testing.expectEqual(@as(u32, 0), unmapped.src_line);
@@ -199,7 +199,7 @@ test "decode rejects invalid mappings" {
     };
     for (cases) |case| {
         var decoder: Decoder = .init(1, 0);
-        var tokens: ArrayList(Token) = .empty;
+        var tokens: MultiArrayList(Token) = .empty;
         defer tokens.deinit(testing.allocator);
         try testing.expectError(case[1], decoder.decode(
             testing.allocator,

@@ -29,7 +29,7 @@ const Offset = struct {
 
 const Builder = struct {
     index: *Index,
-    tokens: std.ArrayList(Token) = .empty,
+    tokens: std.MultiArrayList(Token) = .empty,
     merged_sources: std.ArrayList(?[]const u8) = .empty,
     merged_names: std.ArrayList([]const u8) = .empty,
     sources: std.ArrayList(?[]const u8) = .empty,
@@ -43,11 +43,11 @@ const Builder = struct {
 
     fn finish(self: *Builder) Error!void {
         if (self.has_sections) {
-            self.index.tokens = self.tokens.items;
+            self.index.tokens = self.tokens.toOwnedSlice();
             self.index.sources = self.merged_sources.items;
             self.index.names = self.merged_names.items;
             self.index.line_count = if (self.previous_offset == null) 0 else self.line_count;
-            try self.index.buildLineStarts(self.allocator());
+            try self.index.buildSearchIndex(self.allocator());
             return;
         }
 
@@ -63,8 +63,8 @@ const Builder = struct {
             @intCast(self.names.items.len),
         );
         self.index.line_count = try decoder.decode(arena, mappings, &self.tokens);
-        self.index.tokens = self.tokens.items;
-        try self.index.buildLineStarts(self.allocator());
+        self.index.tokens = self.tokens.toOwnedSlice();
+        try self.index.buildSearchIndex(self.allocator());
     }
 
     fn allocator(self: *Builder) Allocator {
@@ -286,7 +286,10 @@ fn mergeSection(builder: *Builder, section: *Index, offset: Offset) Error!void {
         try builder.merged_names.append(arena, try arena.dupe(u8, name));
     }
 
-    for (section.tokens) |token| {
+    var token_number: u32 = 0;
+    const token_count: u32 = @intCast(section.tokens.len);
+    while (token_number < token_count) : (token_number += 1) {
+        const token = section.tokens.get(@intCast(token_number));
         try appendOffsetToken(builder, token, offset, source_map.items, name_offset);
     }
 
@@ -304,8 +307,8 @@ fn checkSectionOrder(builder: *Builder, offset: Offset) Error!void {
             return error.InvalidSection;
         }
     }
-    if (builder.tokens.items.len > 0) {
-        const last = builder.tokens.items[builder.tokens.items.len - 1];
+    if (builder.tokens.len > 0) {
+        const last = builder.tokens.get(builder.tokens.len - 1);
         if (last.dst_line > offset.line or
             (last.dst_line == offset.line and last.dst_col >= offset.column))
         {
@@ -505,7 +508,7 @@ test "parse escaped mappings string" {
     try Parser.parseInput(&index, input);
 
     try testing.expectEqual(@as(usize, 2), index.tokens.len);
-    try testing.expectEqual(@as(u32, 5), index.tokens[1].dst_col);
+    try testing.expectEqual(@as(u32, 5), index.tokens.get(1).dst_col);
 }
 
 test "parse sections with offsets and names" {

@@ -164,7 +164,7 @@ fn indexToken(self: py.Object, position: i64) !py.Object {
     if (position < 0 or position >= count) {
         return py.raise(.IndexError, "token index out of range");
     }
-    return makeToken(state, state.index.tokens[@intCast(position)]);
+    return makeToken(state, state.index.tokens.get(@intCast(position)));
 }
 
 fn indexSources(self: py.Object) !py.List {
@@ -186,10 +186,12 @@ fn indexLineIndex(self: py.Object) !py.List {
         columns.deinit();
     }
 
-    for (state.index.tokens) |token| {
-        const line_obj = try outer.get(@intCast(token.dst_line));
+    const lines = state.index.tokens.items(.dst_line);
+    const token_columns = state.index.tokens.items(.dst_col);
+    for (lines, token_columns) |token_line, token_column| {
+        const line_obj = try outer.get(@intCast(token_line));
         const columns: py.List = try .fromObject(line_obj);
-        try columns.append(@as(i64, token.dst_col));
+        try columns.append(@as(i64, token_column));
     }
     return outer;
 }
