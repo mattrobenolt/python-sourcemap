@@ -128,10 +128,8 @@ pub fn lookup(self: *const Index, line: i64, column: i64) ?Token {
     while (position + 16 <= block_token_end) : (position += 16) {
         const chunk: [16]u32 = columns[@intCast(position)..][0..16].*;
         const values: Vec = chunk;
-        const mask_bits: u16 = @bitCast(values > target_vec);
-        if (mask_bits != 0) {
-            const lane: u32 = @ctz(mask_bits);
-            position += lane;
+        if (std.simd.firstTrue(values > target_vec)) |lane| {
+            position += @intCast(lane);
             if (position == start) return null;
             return self.tokens.get(@intCast(position - 1));
         }
