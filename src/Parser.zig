@@ -386,7 +386,11 @@ fn joinSource(arena: Allocator, root: []const u8, source: []const u8) Error![]co
 }
 
 fn nextToken(self: *Parser, allocator: Allocator) Error!Scanner.Token {
-    return self.scanner.nextAllocMax(allocator, .alloc_if_needed, max_value_len) catch |err| switch (err) {
+    return self.scanner.nextAllocMax(
+        allocator,
+        .alloc_if_needed,
+        max_value_len,
+    ) catch |err| switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         error.SyntaxError,
         error.UnexpectedEndOfInput,

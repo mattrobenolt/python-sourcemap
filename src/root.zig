@@ -6,8 +6,16 @@ const Index = @import("Index.zig");
 const Parser = @import("Parser.zig");
 const Token = @import("Token.zig");
 
-const decode_error = py.exception("DecodeError", "Raised when a source map cannot be decoded.", .ValueError);
-const json_error = py.exception("JsonError", "Raised when a source map contains invalid JSON.", .ValueError);
+const decode_error = py.exception(
+    "DecodeError",
+    "Raised when a source map cannot be decoded.",
+    .ValueError,
+);
+const json_error = py.exception(
+    "JsonError",
+    "Raised when a source map contains invalid JSON.",
+    .ValueError,
+);
 
 const State = struct {
     index: Index,
