@@ -49,7 +49,7 @@ $ pip install sourcemap
  * Python 3.12
  * Python 3.13
  * Python 3.14
- * PyPy 3.10
+ * Python 3.15
 
 ## Development
 See [docs/development.md](docs/development.md).
