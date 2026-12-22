@@ -5,6 +5,7 @@ const Scanner = std.json.Scanner;
 const math = std.math;
 const mem = std.mem;
 const Allocator = mem.Allocator;
+const stringToEnum = std.meta.stringToEnum;
 
 const Decoder = @import("Decoder.zig");
 const Index = @import("Index.zig");
@@ -108,19 +109,21 @@ fn parseMap(self: *Parser, index: *Index) Error!void {
 }
 
 fn parseMapField(self: *Parser, builder: *Builder, key: []const u8) Error!void {
-    if (mem.eql(u8, key, "mappings")) {
-        builder.mappings = try self.nextString(builder.arena);
-    } else if (mem.eql(u8, key, "sources")) {
-        try self.parseSources(builder);
-    } else if (mem.eql(u8, key, "names")) {
-        try self.parseNames(builder);
-    } else if (mem.eql(u8, key, "sourceRoot")) {
-        builder.source_root = try self.nextString(builder.arena);
-    } else if (mem.eql(u8, key, "sections")) {
-        builder.has_sections = true;
-        try self.parseSections(builder);
-    } else {
-        try self.skipValue();
+    switch (stringToEnum(enum {
+        mappings,
+        sources,
+        names,
+        sourceRoot,
+        sections,
+    }, key) orelse return self.skipValue()) {
+        .mappings => builder.mappings = try self.nextString(builder.arena),
+        .sources => try self.parseSources(builder),
+        .names => try self.parseNames(builder),
+        .sourceRoot => builder.source_root = try self.nextString(builder.arena),
+        .sections => {
+            builder.has_sections = true;
+            try self.parseSections(builder);
+        },
     }
 }
 
@@ -218,18 +221,20 @@ fn parseSectionField(
     has_url: *bool,
     key: []const u8,
 ) Error!void {
-    if (mem.eql(u8, key, "offset")) {
-        const offset = try self.parseOffset(builder.arena);
-        offset_line.* = offset.line;
-        offset_column.* = offset.column;
-    } else if (mem.eql(u8, key, "map")) {
-        has_map.* = true;
-        try self.parseMap(section);
-    } else if (mem.eql(u8, key, "url")) {
-        has_url.* = true;
-        try self.skipValue();
-    } else {
-        try self.skipValue();
+    switch (stringToEnum(enum { offset, map, url }, key) orelse return self.skipValue()) {
+        .offset => {
+            const offset = try self.parseOffset(builder.arena);
+            offset_line.* = offset.line;
+            offset_column.* = offset.column;
+        },
+        .map => {
+            has_map.* = true;
+            try self.parseMap(section);
+        },
+        .url => {
+            has_url.* = true;
+            try self.skipValue();
+        },
     }
 }
 
@@ -259,12 +264,9 @@ fn parseOffsetField(
     arena: Allocator,
     key: []const u8,
 ) Error!void {
-    if (mem.eql(u8, key, "line")) {
-        line.* = try self.nextU32(arena);
-    } else if (mem.eql(u8, key, "column")) {
-        column.* = try self.nextU32(arena);
-    } else {
-        try self.skipValue();
+    switch (stringToEnum(enum { line, column }, key) orelse return self.skipValue()) {
+        .line => line.* = try self.nextU32(arena),
+        .column => column.* = try self.nextU32(arena),
     }
 }
 

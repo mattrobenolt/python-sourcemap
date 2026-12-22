@@ -9,7 +9,7 @@ resolution-markers = [
 [[package]]
 name = "alloconda"
 version = "0.0.1a8"
-source = { git = "https://github.com/mattrobenolt/alloconda?subdirectory=python%2Falloconda&rev=56c9627e29d07b9cf85f30098b476553cd13fdcd#56c9627e29d07b9cf85f30098b476553cd13fdcd" }
+source = { git = "https://github.com/mattrobenolt/alloconda?subdirectory=python%2Falloconda&rev=0e60d40b4b37008f09158437d521f4f40d7f989f#0e60d40b4b37008f09158437d521f4f40d7f989f" }
 dependencies = [
     { name = "click" },
     { name = "httpx" },
@@ -394,7 +394,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "alloconda", marker = "python_full_version >= '3.14'", git = "https://github.com/mattrobenolt/alloconda?subdirectory=python%2Falloconda&rev=56c9627e29d07b9cf85f30098b476553cd13fdcd" },
+    { name = "alloconda", marker = "python_full_version >= '3.14'", git = "https://github.com/mattrobenolt/alloconda?subdirectory=python%2Falloconda&rev=0e60d40b4b37008f09158437d521f4f40d7f989f" },
     { name = "pytest" },
     { name = "pytest-benchmark" },
 ]
