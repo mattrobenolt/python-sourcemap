@@ -43,10 +43,11 @@ const Builder = struct {
 
     fn finish(self: *Builder) Error!void {
         if (self.has_sections) {
-            self.index.tokens = self.tokens.toOwnedSlice();
             self.index.sources = self.merged_sources.items;
             self.index.names = self.merged_names.items;
             self.index.line_count = if (self.previous_offset == null) 0 else self.line_count;
+            self.index.tokens = self.tokens;
+            self.tokens = .empty;
             try self.index.buildSearchIndex(self.allocator());
             return;
         }
@@ -62,9 +63,20 @@ const Builder = struct {
             @intCast(self.sources.items.len),
             @intCast(self.names.items.len),
         );
-        self.index.line_count = try decoder.decode(arena, mappings, &self.tokens);
-        self.index.tokens = self.tokens.toOwnedSlice();
+        self.index.line_count = try decoder.decode(
+            self.index.baseAllocator(),
+            mappings,
+            &self.tokens,
+        );
+        self.index.tokens = self.tokens;
+        self.tokens = .empty;
         try self.index.buildSearchIndex(self.allocator());
+    }
+
+    fn deinit(self: *Builder) void {
+        if (self.tokens.capacity > 0) self.tokens.deinit(self.index.baseAllocator());
+        self.tokens = .empty;
+        self.* = undefined;
     }
 
     fn allocator(self: *Builder) Allocator {
@@ -95,6 +107,7 @@ pub fn parseInput(index: *Index, input: []const u8) Error!void {
 
 fn parseMap(self: *Parser, index: *Index) Error!void {
     var builder: Builder = .{ .index = index };
+    errdefer builder.deinit();
     try self.expectToken(builder.allocator(), .object_begin);
 
     while (true) {
@@ -355,7 +368,7 @@ fn appendOffsetToken(
         name_id = @intCast(mapped);
     }
 
-    try builder.tokens.append(builder.allocator(), .{
+    try builder.tokens.append(builder.index.baseAllocator(), .{
         .dst_line = @intCast(line_value),
         .dst_col = @intCast(col_value),
         .src_id = src_id,

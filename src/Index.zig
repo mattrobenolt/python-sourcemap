@@ -11,19 +11,24 @@ const Token = @import("Token.zig");
 
 const Index = @This();
 
+const block_size: u32 = 64;
+
 arena: ArenaAllocator,
-tokens: MultiArrayList(Token).Slice = .empty,
+tokens: MultiArrayList(Token) = .empty,
 sources: []const ?[]const u8 = &.{},
 names: []const []const u8 = &.{},
 raw: []const u8 = &.{},
 line_count: u32 = 1,
 line_starts: []const u32 = &.{},
+line_block_starts: []const u32 = &.{},
+block_max: []const u32 = &.{},
 
 pub fn init(gpa: Allocator) Index {
     return .{ .arena = .init(gpa) };
 }
 
 pub fn deinit(self: *Index) void {
+    if (self.tokens.capacity > 0) self.tokens.deinit(self.arena.child_allocator);
     self.arena.deinit();
     self.* = undefined;
 }
@@ -38,9 +43,10 @@ pub fn baseAllocator(self: *const Index) Allocator {
     return self.arena.child_allocator;
 }
 
-/// Build the per-line token ranges used by lookup.
+/// Build the per-line, per-block search metadata used by lookup.
 pub fn buildSearchIndex(self: *Index, gpa: Allocator) !void {
     const lines = self.tokens.items(.dst_line);
+    const columns = self.tokens.items(.dst_col);
     const line_count: usize = @intCast(self.line_count);
     const starts = try gpa.alloc(u32, line_count + 1);
     @memset(starts, 0);
@@ -52,7 +58,38 @@ pub fn buildSearchIndex(self: *Index, gpa: Allocator) !void {
         running += count.*;
         count.* = running;
     }
+
+    const line_blocks = try gpa.alloc(u32, line_count + 1);
+    line_blocks[0] = 0;
+    var total_blocks: u32 = 0;
+    var line_number: u32 = 0;
+    while (line_number < self.line_count) : (line_number += 1) {
+        const line_index: usize = @intCast(line_number);
+        const start = starts[line_index];
+        const end = starts[line_index + 1];
+        const blocks = (end - start + block_size - 1) / block_size;
+        total_blocks += blocks;
+        line_blocks[line_index + 1] = total_blocks;
+    }
+
+    const maxima = try gpa.alloc(u32, total_blocks);
+    line_number = 0;
+    while (line_number < self.line_count) : (line_number += 1) {
+        const line_index: usize = @intCast(line_number);
+        var position = starts[line_index];
+        const end = starts[line_index + 1];
+        var block_number = line_blocks[line_index];
+        while (position < end) {
+            const block_end = @min(position + block_size, end);
+            maxima[@intCast(block_number)] = columns[@intCast(block_end - 1)];
+            block_number += 1;
+            position = block_end;
+        }
+    }
+
     self.line_starts = starts;
+    self.line_block_starts = line_blocks;
+    self.block_max = maxima;
 }
 
 /// Find the token at or before the generated position, or null when none exists.
@@ -68,24 +105,50 @@ pub fn lookup(self: *const Index, line: i64, column: i64) ?Token {
 
     const columns = self.tokens.items(.dst_col);
     const target_col: u32 = if (column > math.maxInt(u32)) math.maxInt(u32) else @intCast(column);
-    var low = start;
-    var high = end;
+
+    const block_start = self.line_block_starts[line_index];
+    const block_end = self.line_block_starts[line_index + 1];
+    var low = block_start;
+    var high = block_end;
     while (low < high) {
         const middle = low + ((high - low) >> 1);
-        if (columns[@intCast(middle)] <= target_col) {
+        if (self.block_max[@intCast(middle)] <= target_col) {
             low = middle + 1;
         } else {
             high = middle;
         }
     }
-    if (low == start) return null;
-    return self.tokens.get(@intCast(low - 1));
+    if (low == block_end) return self.tokens.get(@intCast(end - 1));
+
+    const block_index = low - block_start;
+    var position = start + block_index * block_size;
+    const block_token_end = @min(position + block_size, end);
+    const Vec = @Vector(16, u32);
+    const target_vec: Vec = @splat(target_col);
+    while (position + 16 <= block_token_end) : (position += 16) {
+        const chunk: [16]u32 = columns[@intCast(position)..][0..16].*;
+        const values: Vec = chunk;
+        const mask_bits: u16 = @bitCast(values > target_vec);
+        if (mask_bits != 0) {
+            const lane: u32 = @ctz(mask_bits);
+            position += lane;
+            if (position == start) return null;
+            return self.tokens.get(@intCast(position - 1));
+        }
+    }
+    while (position < block_token_end) : (position += 1) {
+        if (columns[@intCast(position)] > target_col) {
+            if (position == start) return null;
+            return self.tokens.get(@intCast(position - 1));
+        }
+    }
+    return null;
 }
 
 fn setTokens(index: *Index, source: []const Token) !void {
     var list: MultiArrayList(Token) = .empty;
-    for (source) |token| try list.append(index.allocator(), token);
-    index.tokens = list.toOwnedSlice();
+    for (source) |token| try list.append(index.baseAllocator(), token);
+    index.tokens = list;
 }
 
 test "lookup finds the closest token on a line" {
@@ -108,31 +171,31 @@ test "lookup finds the closest token on a line" {
     try testing.expect(index.lookup(1, -1) == null);
 }
 
-test "lookup matches linear scan" {
-    const columns = [_]u32{ 0, 5, 10, 20 };
-    const tokens = [_]Token{
-        .{ .dst_line = 0, .dst_col = 0, .src_id = 0, .src_line = 0, .src_col = 0, .name_id = -1 },
-        .{ .dst_line = 0, .dst_col = 5, .src_id = 0, .src_line = 0, .src_col = 0, .name_id = -1 },
-        .{ .dst_line = 0, .dst_col = 10, .src_id = 0, .src_line = 0, .src_col = 0, .name_id = -1 },
-        .{ .dst_line = 0, .dst_col = 20, .src_id = 0, .src_line = 0, .src_col = 0, .name_id = -1 },
-    };
+test "lookup matches linear scan across blocks" {
+    var tokens: [100]Token = undefined;
+    var position: u32 = 0;
+    while (position < tokens.len) : (position += 1) {
+        tokens[position] = .{
+            .dst_line = 0,
+            .dst_col = position * 3,
+            .src_id = 0,
+            .src_line = 0,
+            .src_col = 0,
+            .name_id = -1,
+        };
+    }
     var index: Index = .init(testing.allocator);
     defer index.deinit();
     try setTokens(&index, &tokens);
     index.line_count = 1;
     try index.buildSearchIndex(index.allocator());
 
+    const last_column: u32 = (tokens.len - 1) * 3;
     var target: u32 = 0;
-    while (target <= 25) : (target += 1) {
-        var expected: ?Token = null;
-        for (columns, 0..) |column, i| {
-            if (column <= target) expected = tokens[i];
-        }
+    while (target <= last_column + 5) : (target += 1) {
+        const expected = if (target >= last_column) last_column else (target / 3) * 3;
         const actual = index.lookup(0, target);
-        if (expected == null) {
-            try testing.expect(actual == null);
-        } else {
-            try testing.expectEqualDeep(expected, actual);
-        }
+        try testing.expect(actual != null);
+        try testing.expectEqual(expected, actual.?.dst_col);
     }
 }
