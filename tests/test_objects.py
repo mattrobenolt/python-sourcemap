@@ -1,14 +1,12 @@
-try:
-    import unittest2 as unittest
-except ImportError:
-    import unittest
-from sourcemap.objects import Token, SourceMapIndex
+import unittest
+
+from sourcemap.objects import SourceMapIndex, Token
 
 
 class TokenTestCase(unittest.TestCase):
     def test_eq(self):
-        assert Token(1, 1, 'lol.js', 1, 1, 'lol') == Token(1, 1, 'lol.js', 1, 1, 'lol')
-        assert Token(99, 1, 'lol.js', 1, 1, 'lol') != Token(1, 1, 'lol.js', 1, 1, 'lol')
+        assert Token(1, 1, "lol.js", 1, 1, "lol") == Token(1, 1, "lol.js", 1, 1, "lol")
+        assert Token(99, 1, "lol.js", 1, 1, "lol") != Token(1, 1, "lol.js", 1, 1, "lol")
 
 
 class SourceMapIndexTestCase(unittest.TestCase):
@@ -26,9 +24,9 @@ class SourceMapIndexTestCase(unittest.TestCase):
         ]
 
         index = {
-            (0, 0):  tokens[0],
-            (0, 5):  tokens[1],
-            (1, 0):  tokens[2],
+            (0, 0): tokens[0],
+            (0, 5): tokens[1],
+            (1, 0): tokens[2],
             (1, 12): tokens[3],
         }
 

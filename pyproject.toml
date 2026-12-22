@@ -1,0 +1,52 @@
+[project]
+name = "sourcemap"
+version = "0.2.1"
+description = "Parse JavaScript source maps."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [{ name = "Matt Robenolt", email = "m@robenolt.com" }]
+dependencies = []
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python",
+  "Topic :: Software Development",
+]
+
+[project.urls]
+Homepage = "https://github.com/mattrobenolt/python-sourcemap"
+Issues = "https://github.com/mattrobenolt/python-sourcemap/issues"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+    "ty",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "sourcemap"
+module-root = ""
+source-include = ["README.md", "LICENSE"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

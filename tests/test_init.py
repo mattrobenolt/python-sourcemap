@@ -1,7 +1,5 @@
-try:
-    import unittest2 as unittest
-except ImportError:
-    import unittest
+import unittest
+
 import sourcemap
 
 
@@ -13,7 +11,7 @@ this is some code
 it's really awesome
 //@ sourceMappingURL=file.js
 """
-        self.assertFoundSourcemap(fixture, 'file.js')
+        self.assertFoundSourcemap(fixture, "file.js")
 
     def test_finds_sourcemap_alt(self):
         fixture = """
@@ -22,7 +20,7 @@ this is some code
 it's really awesome
 //# sourceMappingURL=file.js
 """
-        self.assertFoundSourcemap(fixture, 'file.js')
+        self.assertFoundSourcemap(fixture, "file.js")
 
     def test_doesnt_find_sourcemap(self):
         fixture = """

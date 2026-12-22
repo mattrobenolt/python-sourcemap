@@ -10,27 +10,21 @@ Original source under Apache license, see:
 :copyright: (c) 2013 by Matt Robenolt
 :license: BSD, see LICENSE for more details.
 """
+
+from __future__ import annotations
+
+import json
 import os
-import sys
-from functools import partial
+from typing import Any
+
 from .exceptions import SourceMapDecodeError
-from .objects import Token, SourceMapIndex
-try:
-    import simplejson as json
-except ImportError:
-    import json  # NOQA
+from .objects import SourceMapIndex, Token
 
-__all__ = ('SourceMapDecoder',)
-
-if sys.version_info[0] == 2:
-    from itertools import imap as map
-    text_type = unicode
-else:
-    text_type = str
+__all__ = ("SourceMapDecoder",)
 
 
-class SourceMapDecoder(object):
-    def parse_vlq(self, segment):
+class SourceMapDecoder:
+    def parse_vlq(self, segment: str) -> list[int]:
         """
         Parse a string of VLQ-encoded data.
 
@@ -58,11 +52,11 @@ class SourceMapDecoder(object):
                 cur, shift = 0, 0
 
         if cur or shift:
-            raise SourceMapDecodeError('leftover cur/shift in vlq decode')
+            raise SourceMapDecodeError("leftover cur/shift in vlq decode")
 
         return values
 
-    def decode(self, source):
+    def decode(self, source: str) -> SourceMapIndex:
         """Decode a source map object into a SourceMapIndex.
 
         The index is keyed on (dst_line, dst_column) for lookups,
@@ -79,7 +73,7 @@ class SourceMapDecoder(object):
                 Token(dst_row=1, dst_col=12),
             ]
 
-            Two dimentional array of columns -> row
+            Two dimensional array of columns -> row
             rows = [
                 [0, 5],
                 [0, 12],
@@ -103,38 +97,38 @@ class SourceMapDecoder(object):
               - At this point, we know the token location, (1, 12)
               - Pull (1, 12) from index => tokens[3]
         """
-        # According to spec (https://docs.google.com/document/d/1U1RGAehQwRypUTovF1KRlpiOFze0b-_2gc6fAH0KY0k/edit#heading=h.h7yy76c5il9v)
-        # A SouceMap may be prepended with ")]}'" to cause a Javascript error.
+        # According to the spec (https://sourcemaps.info/spec.html),
+        # a source map may be prepended with ")]}'" to cause a JavaScript error.
         # If the file starts with that string, ignore the entire first line.
         if source[:4] == ")]}'" or source[:3] == ")]}":
-            source = source.split('\n', 1)[1]
+            source = source.split("\n", 1)[1]
 
-        smap = json.loads(source)
-        sources = smap['sources']
-        sourceRoot = smap.get('sourceRoot')
-        names = list(map(text_type, smap['names']))
-        mappings = smap['mappings']
-        lines = mappings.split(';')
+        smap: dict[str, Any] = json.loads(source)
+        sources: list[str] = list(smap["sources"])
+        source_root: str | None = smap.get("sourceRoot")
+        names: list[str] = list(map(str, smap["names"]))
+        mappings: str = smap["mappings"]
+        lines = mappings.split(";")
 
-        if sourceRoot is not None:
-            sources = list(map(partial(os.path.join, sourceRoot), sources))
+        if source_root is not None:
+            sources = [os.path.join(source_root, source) for source in sources]
 
         # List of all tokens
-        tokens = []
+        tokens: list[Token] = []
 
         # line_index is used to identify the closest column when looking up a token
-        line_index = []
+        line_index: list[list[int]] = []
 
         # Main index of all tokens
         # The index is keyed on (line, column)
-        index = {}
+        index: dict[tuple[int, int], Token] = {}
 
         dst_col, src_id, src_line, src_col, name_id = 0, 0, 0, 0, 0
         for dst_line, line in enumerate(lines):
             # Create list for columns in index
             line_index.append([])
 
-            segments = line.split(',')
+            segments = line.split(",")
             dst_col = 0
             for segment in segments:
                 if not segment:
@@ -142,15 +136,15 @@ class SourceMapDecoder(object):
                 parse = self.parse_vlq(segment)
                 dst_col += parse[0]
 
-                src = None
-                name = None
+                src: str | None = None
+                name: str | None = None
                 if len(parse) > 1:
                     try:
                         src_id += parse[1]
                         if not 0 <= src_id < len(sources):
                             raise SourceMapDecodeError(
-                                "Segment %s references source %d; there are "
-                                "%d sources" % (segment, src_id, len(sources))
+                                f"Segment {segment} references source {src_id}; "
+                                f"there are {len(sources)} sources"
                             )
 
                         src = sources[src_id]
@@ -161,27 +155,26 @@ class SourceMapDecoder(object):
                             name_id += parse[4]
                             if not 0 <= name_id < len(names):
                                 raise SourceMapDecodeError(
-                                    "Segment %s references name %d; there are "
-                                    "%d names" % (segment, name_id, len(names))
+                                    f"Segment {segment} references name {name_id}; "
+                                    f"there are {len(names)} names"
                                 )
 
                             name = names[name_id]
                     except IndexError:
                         raise SourceMapDecodeError(
-                            "Invalid segment %s, parsed as %r"
-                            % (segment, parse)
+                            f"Invalid segment {segment}, parsed as {parse!r}"
                         )
 
-                try:
-                    assert dst_line >= 0, ('dst_line', dst_line)
-                    assert dst_col >= 0, ('dst_col', dst_col)
-                    assert src_line >= 0, ('src_line', src_line)
-                    assert src_col >= 0, ('src_col', src_col)
-                except AssertionError as e:
-                    raise SourceMapDecodeError(
-                        "Segment %s has negative %s (%d), in file %s"
-                        % (segment, e.message[0], e.message[1], src)
-                    )
+                for key, value in (
+                    ("dst_line", dst_line),
+                    ("dst_col", dst_col),
+                    ("src_line", src_line),
+                    ("src_col", src_col),
+                ):
+                    if value < 0:
+                        raise SourceMapDecodeError(
+                            f"Segment {segment} has negative {key} ({value}), in file {src}"
+                        )
 
                 token = Token(dst_line, dst_col, src, src_line, src_col, name)
                 tokens.append(token)
@@ -198,5 +191,5 @@ class SourceMapDecoder(object):
 # Mapping of base64 letter -> integer value.
 # This weird list is being allocated for faster lookups
 B64 = [-1] * 123
-for i, c in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'):
+for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"):
     B64[ord(c)] = i

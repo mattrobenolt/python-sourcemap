@@ -1,24 +1,25 @@
-try:
-    import unittest2 as unittest
-except ImportError:
-    import unittest
-import sourcemap
 import json
+import unittest
+from pathlib import Path
+
+import sourcemap
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 class IntegrationTestCase(unittest.TestCase):
     def get_fixtures(self, base):
-        source = open('tests/fixtures/%s.js' % base).read()
-        minified = open('tests/fixtures/%s.min.js' % base).read()
-        min_map = open('tests/fixtures/%s.min.map' % base).read()
+        source = (FIXTURES / f"{base}.js").read_text(encoding="utf-8")
+        minified = (FIXTURES / f"{base}.min.js").read_text(encoding="utf-8")
+        min_map = (FIXTURES / f"{base}.min.map").read_text(encoding="utf-8")
         return source, minified, min_map
 
     def test_jquery(self):
-        source, minified, min_map = self.get_fixtures('jquery')
+        source, minified, min_map = self.get_fixtures("jquery")
 
         source_lines = source.splitlines()
 
-        assert sourcemap.discover(minified) == 'jquery.min.map'
+        assert sourcemap.discover(minified) == "jquery.min.map"
 
         index = sourcemap.loads(min_map)
         assert index.raw == json.loads(min_map)
@@ -42,11 +43,11 @@ class IntegrationTestCase(unittest.TestCase):
             assert token.name == substring
 
     def test_coolstuff(self):
-        source, minified, min_map = self.get_fixtures('coolstuff')
+        source, minified, min_map = self.get_fixtures("coolstuff")
 
         source_lines = source.splitlines()
 
-        assert sourcemap.discover(minified) == 'tests/fixtures/coolstuff.min.map'
+        assert sourcemap.discover(minified) == "tests/fixtures/coolstuff.min.map"
 
         index = sourcemap.loads(min_map)
         assert index.raw == json.loads(min_map)
@@ -61,7 +62,7 @@ class IntegrationTestCase(unittest.TestCase):
             assert token.name == substring
 
     def test_unicode_names(self):
-        _, _, min_map = self.get_fixtures('unicode')
+        _, _, min_map = self.get_fixtures("unicode")
 
         # This shouldn't blow up
         sourcemap.loads(min_map)

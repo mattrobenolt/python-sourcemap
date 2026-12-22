@@ -1,12 +1,18 @@
-# SourceMap [![Build Status](https://travis-ci.org/mattrobenolt/python-sourcemap.png?branch=master)](https://travis-ci.org/mattrobenolt/python-sourcemap)
+# SourceMap
+
 Parse JavaScript source maps.
 
 *Based on [https://github.com/martine/python-sourcemap](https://github.com/martine/python-sourcemap)*
 
 ## Installation
-`$ pip install sourcemap`
+
+```
+$ uv add sourcemap
+$ pip install sourcemap
+```
 
 ## Usage
+
 ### Overview
 ```python
 >>> import sourcemap
@@ -42,4 +48,8 @@ Parse JavaScript source maps.
  * Python 3.11
  * Python 3.12
  * Python 3.13
+ * Python 3.14
  * PyPy 3.10
+
+## Development
+See [docs/development.md](docs/development.md).
