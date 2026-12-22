@@ -132,10 +132,6 @@ class SourceMapDecoder:
         line_index: list[list[int]] = [[]]
         columns = line_index[0]
 
-        # Main index of all tokens
-        # The index is keyed on (line, column)
-        index: dict[tuple[int, int], Token] = {}
-
         # Translate the mappings to VLQ digits, with ',' and ';' as separators.
         # A trailing ',' finalizes the last segment.
         data = mappings.encode("ascii").translate(_VLQ_TRANSLATION) + b"\x40"
@@ -224,9 +220,6 @@ class SourceMapDecoder:
                 token = Token(dst_line, dst_col, src, src_line, src_col, name)
                 tokens.append(token)
 
-                # Insert into main index
-                index[(dst_line, dst_col)] = token
-
                 # Insert into specific line index
                 columns.append(dst_col)
 
@@ -240,7 +233,7 @@ class SourceMapDecoder:
                 columns = []
                 line_index.append(columns)
 
-        return SourceMapIndex(smap, tokens, line_index, index, sources)
+        return SourceMapIndex(smap, tokens, line_index, sources=sources)
 
     def _decode_index_map(self, smap: dict[str, Any]) -> SourceMapIndex:
         sections = smap["sections"]
@@ -249,7 +242,6 @@ class SourceMapDecoder:
 
         tokens: list[Token] = []
         line_index: list[list[int]] = []
-        index: dict[tuple[int, int], Token] = {}
         sources: list[str] = []
         previous_offset: tuple[int, int] | None = None
 
@@ -300,10 +292,9 @@ class SourceMapDecoder:
                     dst_line, dst_col, token.src, token.src_line, token.src_col, token.name
                 )
                 tokens.append(new_token)
-                index[(dst_line, dst_col)] = new_token
                 line_index[dst_line].append(dst_col)
 
-        return SourceMapIndex(smap, tokens, line_index, index, sources)
+        return SourceMapIndex(smap, tokens, line_index, sources=sources)
 
 
 _ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"

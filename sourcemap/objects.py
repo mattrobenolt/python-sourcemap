@@ -77,33 +77,45 @@ class SourceMapIndex:
         raw: dict[str, Any],
         tokens: list[Token],
         line_index: list[list[int]],
-        index: dict[tuple[int, int], Token],
+        index: dict[tuple[int, int], Token] | None = None,
         sources: list[str] | None = None,
     ) -> None:
         self.raw = raw
         self.tokens = tokens
         self.line_index = line_index
-        self.index = index
+        self._index = index
         self.sources = sources or []
+        self._line_offsets: list[int] = []
+        offset = 0
+        for columns in line_index:
+            self._line_offsets.append(offset)
+            offset += len(columns)
+
+    @property
+    def index(self) -> dict[tuple[int, int], Token]:
+        if self._index is None:
+            index = {}
+            for line, columns in enumerate(self.line_index):
+                base = self._line_offsets[line]
+                for position, column in enumerate(columns):
+                    index[(line, column)] = self.tokens[base + position]
+            self._index = index
+        return self._index
+
+    @index.setter
+    def index(self, value: dict[tuple[int, int], Token] | None) -> None:
+        self._index = value
 
     def lookup(self, line: int, column: int) -> Token:
-        try:
-            # Let's hope for a direct match first
-            return self.index[(line, column)]
-        except KeyError:
-            pass
-
         # Figure out which line to search through
-        line_index = self.line_index[line]
+        columns = self.line_index[line]
         # Find the closest column token
-        i = bisect_right(line_index, column)
+        i = bisect_right(columns, column)
         if not i:
             # You're gonna have a bad time
             raise IndexError
-        # We actually want the one less than current
-        column = line_index[i - 1]
-        # Return from the main index, based on the (line, column) tuple
-        return self.index[(line, column)]
+        # Return the token at that column on this line
+        return self.tokens[self._line_offsets[line] + i - 1]
 
     def __getitem__(self, item: int) -> Token:
         return self.tokens[item]
