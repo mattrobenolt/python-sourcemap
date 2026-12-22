@@ -35,21 +35,21 @@ dev = [
 ]
 
 [tool.uv.sources]
-alloconda = { git = "https://github.com/mattrobenolt/alloconda", rev = "0e60d40b4b37008f09158437d521f4f40d7f989f", subdirectory = "python/alloconda" }
+alloconda = { git = "https://github.com/mattrobenolt/alloconda", rev = "a4ab667d3f97bb59fabaee8111cc15ed044de4f7", subdirectory = "python/alloconda" }
 
 [tool.uv]
 preview-features = ["format-command", "check-command"]
 
 [build-system]
 requires = [
-    "alloconda[zig] @ git+https://github.com/mattrobenolt/alloconda@0e60d40b4b37008f09158437d521f4f40d7f989f#subdirectory=python/alloconda",
+    "alloconda[zig] @ git+https://github.com/mattrobenolt/alloconda@a4ab667d3f97bb59fabaee8111cc15ed044de4f7#subdirectory=python/alloconda",
 ]
 build-backend = "alloconda.build_backend"
 
 [tool.alloconda]
 module-name = "_native"
 package-dir = "sourcemap"
-optimize = "ReleaseFast"
+optimize = "fast"
 
 [tool.ruff]
 line-length = 100

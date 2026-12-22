@@ -21,6 +21,12 @@ class TokenTestCase(unittest.TestCase):
             "<Token: src='lol.js' dst_line=1 dst_col=2 src_line=3 src_col=4 name='lol'>",
         )
 
+    def test_default_arguments(self):
+        token = Token()
+        self.assertEqual(token.src, "")
+        self.assertIsNone(token.name)
+        self.assertIsNone(Token(src=None).src)
+
     def test_keyword_arguments_and_mutation(self):
         token = Token(dst_line=1, dst_col=2)
         self.assertEqual((token.dst_line, token.dst_col), (1, 2))

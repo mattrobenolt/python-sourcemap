@@ -44,6 +44,14 @@ const State = struct {
 pub const CLASS = py.Class("Token", "A Token represents one JavaScript symbol.", .{
     .__init__ = py.method(tokenInit, .{
         .args = &.{ "dst_line", "dst_col", "src", "src_line", "src_col", "name" },
+        .defaults = &.{
+            py.default(0),
+            py.default(0),
+            py.default(""),
+            py.default(0),
+            py.default(0),
+            py.default(null),
+        },
     }),
     .__repr__ = py.method(tokenRepr, .{}),
     .__str__ = py.method(tokenStr, .{}),
@@ -107,22 +115,22 @@ pub fn fromParts(
 
 fn tokenInit(
     self: py.Object,
-    dst_line: ?i64,
-    dst_col: ?i64,
+    dst_line: i64,
+    dst_col: i64,
     src: ?py.Object,
-    src_line: ?i64,
-    src_col: ?i64,
+    src_line: i64,
+    src_col: i64,
     name: ?py.Object,
 ) !void {
     const state = try CLASS.payloadFrom(self);
     const new_src: ?py.Object = if (src) |obj| obj.incref() else null;
     const new_name: ?py.Object = if (name) |obj| obj.incref() else null;
     state.clear();
-    state.dst_line = dst_line orelse 0;
-    state.dst_col = dst_col orelse 0;
+    state.dst_line = dst_line;
+    state.dst_col = dst_col;
     state.src = new_src;
-    state.src_line = src_line orelse 0;
-    state.src_col = src_col orelse 0;
+    state.src_line = src_line;
+    state.src_col = src_col;
     state.name = new_name;
 }
 
@@ -146,15 +154,9 @@ fn tokenRepr(self: py.Object) !py.Object {
     return .from(text);
 }
 
-fn tokenEq(self: py.Object, other: py.Object) !bool {
+fn tokenEq(self: py.Object, other: py.Object) !?bool {
     const left = try CLASS.payloadFrom(self);
-    const right = CLASS.payloadFrom(other) catch |err| switch (err) {
-        error.PythonError => {
-            py.ffi.PyErr.clear();
-            return false;
-        },
-        error.OutOfMemory => return error.OutOfMemory,
-    };
+    const right = CLASS.payloadFromOrNull(other) orelse return null;
     if (left.dst_line != right.dst_line or
         left.dst_col != right.dst_col or
         left.src_line != right.src_line or
@@ -165,8 +167,10 @@ fn tokenEq(self: py.Object, other: py.Object) !bool {
     return (try objectEql(left.src, right.src)) and (try objectEql(left.name, right.name));
 }
 
-fn tokenNe(self: py.Object, other: py.Object) !bool {
-    return !(try tokenEq(self, other));
+fn tokenNe(self: py.Object, other: py.Object) !?bool {
+    const equal = try tokenEq(self, other);
+    if (equal) |value| return !value;
+    return null;
 }
 
 fn getDstLine(self: py.Object) !i64 {
@@ -231,9 +235,7 @@ fn setName(self: py.Object, value: ?py.Object) !void {
 
 fn reprText(allocator: Allocator, value: ?py.Object) ![]const u8 {
     const object = value orelse return "None";
-    const repr_ptr = py.c.PyObject_Repr(object.ptr);
-    if (repr_ptr == null) return error.PythonError;
-    const repr: py.Object = .owned(@ptrCast(repr_ptr));
+    const repr = try object.repr();
     defer repr.deinit();
     const slice = try repr.unicodeSlice();
     const text = try allocator.dupe(u8, slice);
@@ -242,7 +244,5 @@ fn reprText(allocator: Allocator, value: ?py.Object) ![]const u8 {
 
 fn objectEql(left: ?py.Object, right: ?py.Object) !bool {
     if (left == null or right == null) return left == null and right == null;
-    const result = py.c.PyObject_RichCompareBool(left.?.ptr, right.?.ptr, py.c.Py_EQ);
-    if (result < 0) return error.PythonError;
-    return result != 0;
+    return left.?.equals(right.?);
 }

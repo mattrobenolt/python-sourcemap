@@ -4,8 +4,8 @@
     .fingerprint = 0x60d073eab44c9634,
     .dependencies = .{
         .alloconda = .{
-            .url = "git+https://github.com/mattrobenolt/alloconda?ref=main#0e60d40b4b37008f09158437d521f4f40d7f989f",
-            .hash = "alloconda-0.0.0-tRxrxiPSAwBPvjMcELSvi790MM8r8qVnZGKxmGat_02E",
+            .url = "git+https://github.com/mattrobenolt/alloconda?ref=main#a4ab667d3f97bb59fabaee8111cc15ed044de4f7",
+            .hash = "alloconda-0.0.0-tRxrxrkfBAAWZY72dtGBojHg3man2LNMHZQlL2lM8-DE",
         },
         .testingx = .{
             .url = "https://baskingspot.dev/testingx/v0.6.0.tar.gz",

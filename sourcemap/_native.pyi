@@ -14,7 +14,7 @@ class Token:
         self,
         dst_line: int = 0,
         dst_col: int = 0,
-        src: str | None = ...,
+        src: str | None = "",
         src_line: int = 0,
         src_col: int = 0,
         name: str | None = None,
