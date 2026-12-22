@@ -1,6 +1,7 @@
 # SourceMap
 
-Parse JavaScript source maps.
+Parse JavaScript source maps. The decoder runs in a native Zig extension, with a
+pure-Python fallback.
 
 *Based on [https://github.com/martine/python-sourcemap](https://github.com/martine/python-sourcemap)*
 
@@ -48,8 +49,6 @@ positions by each section offset.
 ```
 
 ### Compatibility
- * Python 3.9
- * Python 3.10
  * Python 3.11
  * Python 3.12
  * Python 3.13

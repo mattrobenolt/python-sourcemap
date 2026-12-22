@@ -8,6 +8,7 @@ sourcemap.objects
 
 from __future__ import annotations
 
+import json
 from bisect import bisect_right
 from collections.abc import Iterator
 from typing import Any
@@ -72,58 +73,142 @@ class SourceMapIndex:
     """The indexed sourcemap containing all the Tokens
     and precomputed indexes for searching."""
 
+    _native: Any
+    _raw: dict[str, Any] | None
+    _tokens: list[Token] | None
+    _line_index: list[list[int]] | None
+    _sources: list[str | None] | None
+    _index: dict[tuple[int, int], Token] | None
+    _line_offsets: list[int]
+
     def __init__(
         self,
         raw: dict[str, Any],
         tokens: list[Token],
         line_index: list[list[int]],
         index: dict[tuple[int, int], Token] | None = None,
-        sources: list[str] | None = None,
+        sources: list[str | None] | None = None,
     ) -> None:
-        self.raw = raw
-        self.tokens = tokens
-        self.line_index = line_index
+        self._native = None
+        self._raw = raw
+        self._tokens = tokens
+        self._line_index = line_index
         self._index = index
-        self.sources = sources or []
-        self._line_offsets: list[int] = []
+        self._sources = sources or []
+        self._line_offsets = []
         offset = 0
         for columns in line_index:
             self._line_offsets.append(offset)
             offset += len(columns)
 
+    @classmethod
+    def _from_native(cls, native: Any) -> SourceMapIndex:
+        index = cls.__new__(cls)
+        index._native = native
+        index._raw = None
+        index._tokens = None
+        index._line_index = None
+        index._sources = None
+        index._index = None
+        index._line_offsets = []
+        return index
+
+    @property
+    def raw(self) -> dict[str, Any]:
+        if self._raw is None:
+            self._raw = json.loads(self._native.raw())
+        return self._raw
+
+    @raw.setter
+    def raw(self, value: dict[str, Any]) -> None:
+        self._raw = value
+
+    @property
+    def tokens(self) -> list[Token]:
+        if self._tokens is None:
+            native = self._native
+            self._tokens = [Token(*native.token(i)) for i in range(len(native))]
+        return self._tokens
+
+    @tokens.setter
+    def tokens(self, value: list[Token]) -> None:
+        self._tokens = value
+
+    @property
+    def line_index(self) -> list[list[int]]:
+        if self._line_index is None:
+            self._line_index = self._native.line_index()
+        return self._line_index
+
+    @line_index.setter
+    def line_index(self, value: list[list[int]]) -> None:
+        self._line_index = value
+
+    @property
+    def sources(self) -> list[str | None]:
+        if self._sources is None:
+            self._sources = self._native.sources()
+        return self._sources
+
+    @sources.setter
+    def sources(self, value: list[str | None]) -> None:
+        self._sources = value
+
     @property
     def index(self) -> dict[tuple[int, int], Token]:
         if self._index is None:
-            index = {}
-            for line, columns in enumerate(self.line_index):
-                base = self._line_offsets[line]
-                for position, column in enumerate(columns):
-                    index[(line, column)] = self.tokens[base + position]
+            index: dict[tuple[int, int], Token] = {}
+            if self._native is None:
+                for line, columns in enumerate(self.line_index):
+                    base = self._line_offsets[line]
+                    for position, column in enumerate(columns):
+                        index[(line, column)] = self.tokens[base + position]
+            else:
+                for token in self.tokens:
+                    index[(token.dst_line, token.dst_col)] = token
             self._index = index
         return self._index
 
     @index.setter
-    def index(self, value: dict[tuple[int, int], Token] | None) -> None:
+    def index(self, value: dict[tuple[int, int], Token]) -> None:
         self._index = value
 
     def lookup(self, line: int, column: int) -> Token:
-        # Figure out which line to search through
+        native = self._native
+        if native is not None:
+            return Token(*native.lookup(line, column))
         columns = self.line_index[line]
-        # Find the closest column token
         i = bisect_right(columns, column)
         if not i:
-            # You're gonna have a bad time
             raise IndexError
-        # Return the token at that column on this line
         return self.tokens[self._line_offsets[line] + i - 1]
 
-    def __getitem__(self, item: int) -> Token:
+    def __getitem__(self, item: int | slice) -> Token | list[Token]:
+        native = self._native
+        if native is not None and self._tokens is None:
+            if isinstance(item, slice):
+                return self.tokens[item]
+            length = len(native)
+            position = item + length if item < 0 else item
+            if not 0 <= position < length:
+                raise IndexError("token index out of range")
+            return Token(*native.token(position))
         return self.tokens[item]
 
     def __iter__(self) -> Iterator[Token]:
+        native = self._native
+        if native is not None and self._tokens is None:
+            return self._iter_native(native)
         return iter(self.tokens)
 
+    def _iter_native(self, native: Any) -> Iterator[Token]:
+        for position in range(len(native)):
+            yield Token(*native.token(position))
+
     def __len__(self) -> int:
+        native = self._native
+        if native is not None and self._tokens is None:
+            return len(native)
         return len(self.tokens)
 
     def __repr__(self) -> str:

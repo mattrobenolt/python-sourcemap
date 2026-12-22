@@ -4,6 +4,38 @@ import sourcemap
 from sourcemap import SourceMapDecodeError
 
 
+class NativeParityTestCase(unittest.TestCase):
+    def test_native_matches_python(self):
+        from sourcemap import decoder
+
+        if decoder._native is None:
+            self.skipTest("native extension not available")
+
+        sources = [
+            '{"version": 3, "sourceRoot": "src", "sources": ["a.js"], "names": ["x"], "mappings": "AAAAA,KAAA"}',
+            '{"version": 3, "sections": [{"offset": {"line": 0, "column": 0}, "map": {"version": 3, "sources": ["a.js"], "names": ["n"], "mappings": "AAAAA"}}]}',
+        ]
+
+        def snapshot(index):
+            return (
+                [(t.dst_line, t.dst_col, t.src, t.src_line, t.src_col, t.name) for t in index],
+                index.sources,
+                index.line_index,
+                len(index),
+                index.raw,
+            )
+
+        for source in sources:
+            native_index = sourcemap.loads(source)
+            native_module = decoder._native
+            decoder._native = None
+            try:
+                python_index = sourcemap.loads(source)
+            finally:
+                decoder._native = native_module
+            self.assertEqual(snapshot(native_index), snapshot(python_index))
+
+
 class DecoderTestCase(unittest.TestCase):
     def test_missing_names(self):
         source_map = '{"version": 3, "sources": ["a.js"], "mappings": ""}'

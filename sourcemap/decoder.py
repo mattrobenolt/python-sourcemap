@@ -20,6 +20,14 @@ from typing import Any
 from .exceptions import SourceMapDecodeError
 from .objects import SourceMapIndex, Token
 
+_native: Any = None
+try:
+    from . import _native as _native_module
+
+    _native = _native_module
+except ImportError:
+    pass
+
 __all__ = ("SourceMapDecoder",)
 
 
@@ -108,6 +116,15 @@ class SourceMapDecoder:
         if source[:4] == ")]}'" or source[:3] == ")]}":
             source = source.split("\n", 1)[1]
 
+        if _native is not None:
+            try:
+                native_index = _native.loads(source)
+            except _native.JsonError as error:
+                raise json.JSONDecodeError(str(error), source, 0) from None
+            except _native.DecodeError as error:
+                raise SourceMapDecodeError(str(error)) from None
+            return SourceMapIndex._from_native(native_index)
+
         smap: dict[str, Any] = json.loads(source)
         return self._decode_map(smap)
 
@@ -117,13 +134,16 @@ class SourceMapDecoder:
         return self._decode_regular_map(smap)
 
     def _decode_regular_map(self, smap: dict[str, Any]) -> SourceMapIndex:
-        sources: list[str] = list(smap["sources"])
+        sources: list[str | None] = list(smap["sources"])
         source_root: str | None = smap.get("sourceRoot")
         names: list[str] = list(map(str, smap.get("names", [])))
         mappings: str = smap["mappings"]
 
         if source_root is not None:
-            sources = [os.path.join(source_root, source) for source in sources]
+            sources = [
+                os.path.join(source_root, source) if source is not None else None
+                for source in sources
+            ]
 
         # List of all tokens
         tokens: list[Token] = []
@@ -242,7 +262,7 @@ class SourceMapDecoder:
 
         tokens: list[Token] = []
         line_index: list[list[int]] = []
-        sources: list[str] = []
+        sources: list[str | None] = []
         previous_offset: tuple[int, int] | None = None
 
         for section_number, section in enumerate(sections):

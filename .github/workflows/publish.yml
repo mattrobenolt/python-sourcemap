@@ -19,22 +19,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
+          python-version: '3.15'
           enable-cache: false
-
-      - name: Build package
-        run: uv build
-
+      - name: Set up Zig
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+          use-cache: false
+      - name: Build wheels
+        run: uvx --python 3.15 --from "git+https://github.com/mattrobenolt/alloconda@90e4e9c8981b57a8c6ff234bbb7c8c27930debf9#subdirectory=python/alloconda" alloconda wheel-all --include-musllinux --python-version 3.11 --python-version 3.12 --python-version 3.13 --python-version 3.14 --python-version 3.15
+      - name: Build source distribution
+        run: uv build --sdist
+      - name: Check distributions
+        run: uvx twine check --strict dist/*
       - name: Smoke test (wheel)
-        run: uv run --isolated --no-project --with dist/*.whl python -c "import sourcemap; assert sourcemap.discover('//# sourceMappingURL=a.map') == 'a.map'"
-
+        run: |
+          uv run --isolated --no-project --python 3.15 \
+            --with dist/sourcemap-*-cp315-cp315-manylinux_2_28_x86_64.whl \
+            python -c "import sourcemap; assert sourcemap.discover('//# sourceMappingURL=a.map') == 'a.map'; assert len(sourcemap.loads('{\"version\": 3, \"sources\": [\"a.js\"], \"mappings\": \"AAAA\"}')) == 1"
       - name: Smoke test (source distribution)
-        run: uv run --isolated --no-project --with dist/*.tar.gz python -c "import sourcemap; assert sourcemap.discover('//# sourceMappingURL=a.map') == 'a.map'"
-
+        run: |
+          uv run --isolated --no-project --python 3.15 \
+            --with dist/sourcemap-*.tar.gz \
+            python -c "import sourcemap; assert sourcemap.discover('//# sourceMappingURL=a.map') == 'a.map'"
       - name: Publish to PyPI
         run: uv publish
-
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

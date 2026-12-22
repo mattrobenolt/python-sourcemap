@@ -8,29 +8,38 @@ default:
 sync:
     uv sync --all-groups
 
+[doc('Build the native extension in place')]
+[group('dev')]
+native: sync
+    uv run --no-sync alloconda build
+
 [doc('Format code')]
 [group('dev')]
 fmt:
     uv format
+    ziglint fmt
 
 [doc('Remove build artifacts')]
 [group('dev')]
 clean:
-    rm -rf dist .pytest_cache .ruff_cache
+    rm -rf dist .pytest_cache .ruff_cache zig-out .zig-cache
+    rm -f sourcemap/_native*.so sourcemap/_native*.dylib sourcemap/_native*.pyd
 
 [doc('Run pytest tests')]
 [group('test')]
-test:
-    uv run pytest -v
+test: native
+    uv run --no-sync pytest -v
 
 [doc('Run pytest benchmarks')]
 [group('test')]
-bench:
-    uv run pytest benchmarks --benchmark-only
+bench: native
+    uv run --no-sync pytest benchmarks --benchmark-only
 
 [doc('Run linters')]
 [group('test')]
 lint:
+    ziglint
+    ziglint fmt --check
     uv check
     uv format --check
 

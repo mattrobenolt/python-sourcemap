@@ -5,3 +5,10 @@ dist/
 .direnv/
 __pycache__/
 .envrc.local
+zig-out/
+.zig-cache/
+zig-pkg/
+.benchmarks/
+*.so
+*.dylib
+*.pyd
