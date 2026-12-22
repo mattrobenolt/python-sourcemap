@@ -16,6 +16,7 @@ sources: []const ?[]const u8 = &.{},
 names: []const []const u8 = &.{},
 raw: []const u8 = &.{},
 line_count: u32 = 1,
+line_starts: []const u32 = &.{},
 
 pub fn init(gpa: Allocator) Index {
     return .{ .arena = .init(gpa) };
@@ -36,30 +37,47 @@ pub fn baseAllocator(self: *const Index) Allocator {
     return self.arena.child_allocator;
 }
 
+/// Build the per-line token ranges used by lookup.
+pub fn buildLineStarts(self: *Index, gpa: Allocator) !void {
+    const line_count: usize = @intCast(self.line_count);
+    const starts = try gpa.alloc(u32, line_count + 1);
+    @memset(starts, 0);
+    for (self.tokens) |token| {
+        starts[@as(usize, token.dst_line) + 1] += 1;
+    }
+    var running: u32 = 0;
+    for (starts[1..]) |*count| {
+        running += count.*;
+        count.* = running;
+    }
+    self.line_starts = starts;
+}
+
 /// Find the token at or before the generated position, or null when none exists.
 pub fn lookup(self: *const Index, line: i64, column: i64) ?Token {
     if (line < 0 or column < 0) return null;
-    if (line > math.maxInt(u32) or column > math.maxInt(u32)) return null;
+    if (line >= @as(i64, self.line_count)) return null;
+    if (self.line_starts.len == 0) return null;
 
-    const target_line: u32 = @intCast(line);
-    const target_col: u32 = @intCast(column);
-    var low: u32 = 0;
-    var high: u32 = @intCast(self.tokens.len);
+    const line_index: usize = @intCast(line);
+    const start = self.line_starts[line_index];
+    const end = self.line_starts[line_index + 1];
+    if (start == end) return null;
+
+    const target_col: u32 = if (column > math.maxInt(u32)) math.maxInt(u32) else @intCast(column);
+    var low = start;
+    var high = end;
     while (low < high) {
         const middle = low + (high - low) / 2;
-        const token = self.tokens[@intCast(middle)];
-        if (token.dst_line < target_line or
-            (token.dst_line == target_line and token.dst_col <= target_col))
-        {
+        if (self.tokens[@intCast(middle)].dst_col <= target_col) {
             low = middle + 1;
         } else {
             high = middle;
         }
     }
 
-    if (low == 0) return null;
-    const token = self.tokens[@intCast(low - 1)];
-    return if (token.dst_line == target_line) token else null;
+    if (low == start) return null;
+    return self.tokens[@intCast(low - 1)];
 }
 
 test "lookup finds the closest token on a line" {
@@ -72,6 +90,8 @@ test "lookup finds the closest token on a line" {
     var index: Index = .init(testing.allocator);
     defer index.deinit();
     index.tokens = &tokens;
+    index.line_count = 2;
+    try index.buildLineStarts(index.allocator());
 
     try testing.expectEqual(@as(u32, 0), index.lookup(0, 4).?.dst_col);
     try testing.expectEqual(@as(u32, 5), index.lookup(0, 5).?.dst_col);

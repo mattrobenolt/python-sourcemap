@@ -13,6 +13,14 @@ from bisect import bisect_right
 from collections.abc import Iterator
 from typing import Any
 
+_native: Any = None
+try:
+    from . import _native as _native_module
+
+    _native = _native_module
+except ImportError:
+    pass
+
 
 class Token:
     """A Token represents one JavaScript symbol.
@@ -127,7 +135,7 @@ class SourceMapIndex:
     def tokens(self) -> list[Token]:
         if self._tokens is None:
             native = self._native
-            self._tokens = [Token(*native.token(i)) for i in range(len(native))]
+            self._tokens = [native.token(i) for i in range(len(native))]
         return self._tokens
 
     @tokens.setter
@@ -176,7 +184,7 @@ class SourceMapIndex:
     def lookup(self, line: int, column: int) -> Token:
         native = self._native
         if native is not None:
-            return Token(*native.lookup(line, column))
+            return native.lookup(line, column)
         columns = self.line_index[line]
         i = bisect_right(columns, column)
         if not i:
@@ -192,7 +200,7 @@ class SourceMapIndex:
             position = item + length if item < 0 else item
             if not 0 <= position < length:
                 raise IndexError("token index out of range")
-            return Token(*native.token(position))
+            return native.token(position)
         return self.tokens[item]
 
     def __iter__(self) -> Iterator[Token]:
@@ -203,7 +211,7 @@ class SourceMapIndex:
 
     def _iter_native(self, native: Any) -> Iterator[Token]:
         for position in range(len(native)):
-            yield Token(*native.token(position))
+            yield native.token(position)
 
     def __len__(self) -> int:
         native = self._native
@@ -213,3 +221,7 @@ class SourceMapIndex:
 
     def __repr__(self) -> str:
         return f"<SourceMapIndex: {', '.join(map(str, self.sources))}>"
+
+
+if _native is not None:
+    globals()["Token"] = _native.Token

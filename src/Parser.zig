@@ -47,6 +47,7 @@ const Builder = struct {
             self.index.sources = self.merged_sources.items;
             self.index.names = self.merged_names.items;
             self.index.line_count = if (self.previous_offset == null) 0 else self.line_count;
+            try self.index.buildLineStarts(self.allocator());
             return;
         }
 
@@ -63,6 +64,7 @@ const Builder = struct {
         );
         self.index.line_count = try decoder.decode(arena, mappings, &self.tokens);
         self.index.tokens = self.tokens.items;
+        try self.index.buildLineStarts(self.allocator());
     }
 
     fn allocator(self: *Builder) Allocator {

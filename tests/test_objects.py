@@ -7,6 +7,27 @@ class TokenTestCase(unittest.TestCase):
     def test_eq(self):
         assert Token(1, 1, "lol.js", 1, 1, "lol") == Token(1, 1, "lol.js", 1, 1, "lol")
         assert Token(99, 1, "lol.js", 1, 1, "lol") != Token(1, 1, "lol.js", 1, 1, "lol")
+        assert not (Token(1, 1, "lol.js", 1, 1, "lol") == object())
+
+    def test_attributes_and_repr(self):
+        token = Token(1, 2, "lol.js", 3, 4, "lol")
+        self.assertEqual(
+            (token.dst_line, token.dst_col, token.src, token.src_line, token.src_col, token.name),
+            (1, 2, "lol.js", 3, 4, "lol"),
+        )
+        self.assertEqual(str(token), "lol")
+        self.assertEqual(
+            repr(token),
+            "<Token: src='lol.js' dst_line=1 dst_col=2 src_line=3 src_col=4 name='lol'>",
+        )
+
+    def test_keyword_arguments_and_mutation(self):
+        token = Token(dst_line=1, dst_col=2)
+        self.assertEqual((token.dst_line, token.dst_col), (1, 2))
+        token.name = "changed"
+        token.src = None
+        self.assertEqual(token.name, "changed")
+        self.assertIsNone(token.src)
 
 
 class SourceMapIndexTestCase(unittest.TestCase):

@@ -4,6 +4,7 @@ const py = @import("alloconda");
 
 const Index = @import("Index.zig");
 const Parser = @import("Parser.zig");
+const PyToken = @import("PyToken.zig");
 const Token = @import("Token.zig");
 
 const decode_error = py.exception(
@@ -19,14 +20,72 @@ const json_error = py.exception(
 
 const State = struct {
     index: Index,
+    sources_cache: ?py.Object = null,
+    names_cache: ?py.Object = null,
 
     pub fn init(self: *State) void {
         self.index = .init(py.allocator);
+        self.sources_cache = null;
+        self.names_cache = null;
     }
 
     pub fn deinit(self: *State) void {
+        self.clear();
         self.index.deinit();
         self.* = undefined;
+    }
+
+    pub fn traverse(self: *State, visit: py.c.visitproc, arg: ?*anyopaque) c_int {
+        const visit_fn = visit orelse return 0;
+        if (self.sources_cache) |obj| {
+            const result = visit_fn(obj.ptr, arg);
+            if (result != 0) return result;
+        }
+        if (self.names_cache) |obj| {
+            return visit_fn(obj.ptr, arg);
+        }
+        return 0;
+    }
+
+    pub fn clear(self: *State) void {
+        const sources = self.sources_cache;
+        self.sources_cache = null;
+        if (sources) |obj| obj.deinit();
+        const names = self.names_cache;
+        self.names_cache = null;
+        if (names) |obj| obj.deinit();
+    }
+
+    fn sourcesList(self: *State) !py.List {
+        if (self.sources_cache) |obj| return py.List.fromObject(obj);
+        const sources = self.index.sources;
+        const count: u32 = @intCast(sources.len);
+        var list: py.List = try .init(count);
+        errdefer list.deinit();
+        var i: u32 = 0;
+        while (i < count) : (i += 1) {
+            const position: usize = @intCast(i);
+            try list.set(position, sources[position]);
+        }
+        const borrowed: py.List = try .fromObject(list.obj);
+        self.sources_cache = list.obj;
+        return borrowed;
+    }
+
+    fn namesList(self: *State) !py.List {
+        if (self.names_cache) |obj| return py.List.fromObject(obj);
+        const names = self.index.names;
+        const count: u32 = @intCast(names.len);
+        var list: py.List = try .init(count);
+        errdefer list.deinit();
+        var i: u32 = 0;
+        while (i < count) : (i += 1) {
+            const position: usize = @intCast(i);
+            try list.set(position, names[position]);
+        }
+        const borrowed: py.List = try .fromObject(list.obj);
+        self.names_cache = list.obj;
+        return borrowed;
     }
 };
 
@@ -38,7 +97,7 @@ const SourceMapIndex = py.Class("SourceMapIndex", "Native source map index.", .{
         .args = &.{ "line", "column" },
     }),
     .token = py.method(indexToken, .{
-        .doc = "Return the token at an index as a tuple.",
+        .doc = "Return the token at an index.",
         .args = &.{"index"},
     }),
     .sources = py.method(indexSources, .{ .doc = "Return the source paths." }),
@@ -52,7 +111,10 @@ pub const MODULE = py.module("Native source map decoding core.", .{
         .doc = "Parse a source map JSON document into a SourceMapIndex.",
         .args = &.{"source"},
     }),
-}).withTypes(.{ .SourceMapIndex = SourceMapIndex }).withExceptions(.{
+}).withTypes(.{
+    .SourceMapIndex = SourceMapIndex,
+    .Token = PyToken.CLASS,
+}).withExceptions(.{
     .DecodeError = decode_error,
     .JsonError = json_error,
 });
@@ -88,39 +150,26 @@ fn indexLen(self: py.Object) !i64 {
     return @intCast(state.index.tokens.len);
 }
 
-fn indexLookup(self: py.Object, line: i64, column: i64) !py.Tuple {
+fn indexLookup(self: py.Object, line: i64, column: i64) !py.Object {
     const state = try SourceMapIndex.payloadFrom(self);
     const token = state.index.lookup(line, column) orelse {
         return py.raise(.IndexError, "no token at position");
     };
-    return tokenTuple(token, state.index.sources, state.index.names);
+    return makeToken(state, token);
 }
 
-fn indexToken(self: py.Object, position: i64) !py.Tuple {
+fn indexToken(self: py.Object, position: i64) !py.Object {
     const state = try SourceMapIndex.payloadFrom(self);
     const count: i64 = @intCast(state.index.tokens.len);
     if (position < 0 or position >= count) {
         return py.raise(.IndexError, "token index out of range");
     }
-    return tokenTuple(
-        state.index.tokens[@intCast(position)],
-        state.index.sources,
-        state.index.names,
-    );
+    return makeToken(state, state.index.tokens[@intCast(position)]);
 }
 
 fn indexSources(self: py.Object) !py.List {
     const state = try SourceMapIndex.payloadFrom(self);
-    const sources = state.index.sources;
-    const count: u32 = @intCast(sources.len);
-    var list: py.List = try .init(count);
-    errdefer list.deinit();
-    var i: u32 = 0;
-    while (i < count) : (i += 1) {
-        const index: usize = @intCast(i);
-        try list.set(index, sources[index]);
-    }
-    return list;
+    return state.sourcesList();
 }
 
 fn indexLineIndex(self: py.Object) !py.List {
@@ -150,14 +199,23 @@ fn indexRaw(self: py.Object) ![]const u8 {
     return state.index.raw;
 }
 
-fn tokenTuple(token: Token, sources: []const ?[]const u8, names: []const []const u8) !py.Tuple {
-    var tuple: py.Tuple = try .init(6);
-    errdefer tuple.deinit();
-    try tuple.set(0, @as(i64, token.dst_line));
-    try tuple.set(1, @as(i64, token.dst_col));
-    try tuple.set(2, token.source(sources));
-    try tuple.set(3, @as(i64, token.src_line));
-    try tuple.set(4, @as(i64, token.src_col));
-    try tuple.set(5, token.name(names));
-    return tuple;
+fn makeToken(state: *State, token: Token) !py.Object {
+    var src: ?py.Object = null;
+    if (token.src_id >= 0) {
+        const sources = try state.sourcesList();
+        src = try sources.get(@intCast(token.src_id));
+    }
+    var name: ?py.Object = null;
+    if (token.name_id >= 0) {
+        const names = try state.namesList();
+        name = try names.get(@intCast(token.name_id));
+    }
+    return PyToken.fromParts(
+        @intCast(token.dst_line),
+        @intCast(token.dst_col),
+        src,
+        @intCast(token.src_line),
+        @intCast(token.src_col),
+        name,
+    );
 }
