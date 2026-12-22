@@ -121,7 +121,6 @@ class SourceMapDecoder:
         source_root: str | None = smap.get("sourceRoot")
         names: list[str] = list(map(str, smap.get("names", [])))
         mappings: str = smap["mappings"]
-        lines = mappings.split(";")
 
         if source_root is not None:
             sources = [os.path.join(source_root, source) for source in sources]
@@ -130,64 +129,97 @@ class SourceMapDecoder:
         tokens: list[Token] = []
 
         # line_index is used to identify the closest column when looking up a token
-        line_index: list[list[int]] = []
+        line_index: list[list[int]] = [[]]
+        columns = line_index[0]
 
         # Main index of all tokens
         # The index is keyed on (line, column)
         index: dict[tuple[int, int], Token] = {}
 
+        # Translate the mappings to VLQ digits, with ',' and ';' as separators.
+        # A trailing ',' finalizes the last segment.
+        data = mappings.encode("ascii").translate(_VLQ_TRANSLATION) + b"\x40"
+
+        dst_line = 0
         dst_col, src_id, src_line, src_col, name_id = 0, 0, 0, 0, 0
-        for dst_line, line in enumerate(lines):
-            # Create list for columns in index
-            line_index.append([])
+        first = second = third = fourth = fifth = 0
+        field_count = 0
+        value = shift = 0
+        segment_present = False
+        src: str | None = None
+        name: str | None = None
+        sources_len = len(sources)
+        names_len = len(names)
 
-            segments = line.split(",")
-            dst_col = 0
-            for segment in segments:
-                if not segment:
+        for char in data:
+            if char < 64:
+                # Each character is 6 bits:
+                # 5 of value and the high bit is the continuation.
+                segment_present = True
+                value += (char & 31) << shift
+                if char & 32:
+                    shift += 5
                     continue
-                parse = self.parse_vlq(segment)
-                dst_col += parse[0]
 
-                src: str | None = None
-                name: str | None = None
-                if len(parse) > 1:
-                    try:
-                        src_id += parse[1]
-                        if not 0 <= src_id < len(sources):
+                # The low bit of the unpacked value is the sign.
+                sign = value & 1
+                value >>= 1
+                if sign:
+                    value = -value
+                if field_count == 0:
+                    first = value
+                elif field_count == 1:
+                    second = value
+                elif field_count == 2:
+                    third = value
+                elif field_count == 3:
+                    fourth = value
+                elif field_count == 4:
+                    fifth = value
+                field_count += 1
+                value = shift = 0
+                continue
+
+            if char != 64 and char != 65:
+                raise SourceMapDecodeError("Invalid character in mappings")
+
+            if segment_present:
+                if value or shift:
+                    raise SourceMapDecodeError("leftover cur/shift in vlq decode")
+                dst_col += first
+                src = None
+                name = None
+                if field_count > 1:
+                    if field_count < 4:
+                        raise SourceMapDecodeError(f"Invalid segment with {field_count} fields")
+                    src_id += second
+                    if not 0 <= src_id < sources_len:
+                        raise SourceMapDecodeError(
+                            f"Segment references source {src_id}; there are {sources_len} sources"
+                        )
+                    src = sources[src_id]
+                    src_line += third
+                    src_col += fourth
+                    if field_count > 4:
+                        name_id += fifth
+                        if not 0 <= name_id < names_len:
                             raise SourceMapDecodeError(
-                                f"Segment {segment} references source {src_id}; "
-                                f"there are {len(sources)} sources"
+                                f"Segment references name {name_id}; there are {names_len} names"
                             )
+                        name = names[name_id]
 
-                        src = sources[src_id]
-                        src_line += parse[2]
-                        src_col += parse[3]
-
-                        if len(parse) > 4:
-                            name_id += parse[4]
-                            if not 0 <= name_id < len(names):
-                                raise SourceMapDecodeError(
-                                    f"Segment {segment} references name {name_id}; "
-                                    f"there are {len(names)} names"
-                                )
-
-                            name = names[name_id]
-                    except IndexError:
-                        raise SourceMapDecodeError(
-                            f"Invalid segment {segment}, parsed as {parse!r}"
-                        )
-
-                for key, value in (
-                    ("dst_line", dst_line),
-                    ("dst_col", dst_col),
-                    ("src_line", src_line),
-                    ("src_col", src_col),
-                ):
-                    if value < 0:
-                        raise SourceMapDecodeError(
-                            f"Segment {segment} has negative {key} ({value}), in file {src}"
-                        )
+                if dst_col < 0:
+                    raise SourceMapDecodeError(
+                        f"Segment has negative dst_col ({dst_col}), in file {src}"
+                    )
+                if src_line < 0:
+                    raise SourceMapDecodeError(
+                        f"Segment has negative src_line ({src_line}), in file {src}"
+                    )
+                if src_col < 0:
+                    raise SourceMapDecodeError(
+                        f"Segment has negative src_col ({src_col}), in file {src}"
+                    )
 
                 token = Token(dst_line, dst_col, src, src_line, src_col, name)
                 tokens.append(token)
@@ -196,7 +228,17 @@ class SourceMapDecoder:
                 index[(dst_line, dst_col)] = token
 
                 # Insert into specific line index
-                line_index[dst_line].append(dst_col)
+                columns.append(dst_col)
+
+                first = second = third = fourth = fifth = 0
+                field_count = 0
+                segment_present = False
+
+            if char == 65:  # ';'
+                dst_line += 1
+                dst_col = 0
+                columns = []
+                line_index.append(columns)
 
         return SourceMapIndex(smap, tokens, line_index, index, sources)
 
@@ -264,8 +306,19 @@ class SourceMapDecoder:
         return SourceMapIndex(smap, tokens, line_index, index, sources)
 
 
+_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
 # Mapping of base64 letter -> integer value.
 # This weird list is being allocated for faster lookups
 B64 = [-1] * 123
-for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"):
+for i, c in enumerate(_ALPHABET):
     B64[ord(c)] = i
+
+# Translation table for the single-pass decoder.
+# Base64 letters map to 0-63, ',' to 64, ';' to 65, and other bytes to 255.
+_VLQ_TRANSLATION_ARRAY = bytearray([255]) * 256
+for i, c in enumerate(_ALPHABET):
+    _VLQ_TRANSLATION_ARRAY[ord(c)] = i
+_VLQ_TRANSLATION_ARRAY[ord(",")] = 64
+_VLQ_TRANSLATION_ARRAY[ord(";")] = 65
+_VLQ_TRANSLATION = bytes(_VLQ_TRANSLATION_ARRAY)
