@@ -96,6 +96,11 @@ class SourceMapDecoder:
                 lte to the bisect_right: 2-1 => row[2-1] => 12
               - At this point, we know the token location, (1, 12)
               - Pull (1, 12) from index => tokens[3]
+
+        Indexed source maps (maps with a `sections` field) are decoded into a
+        single SourceMapIndex. The destination positions of each section are
+        shifted by the section offset. The line offset applies to every token.
+        The column offset applies only to tokens on the first line of a section.
         """
         # According to the spec (https://sourcemaps.info/spec.html),
         # a source map may be prepended with ")]}'" to cause a JavaScript error.
@@ -104,6 +109,14 @@ class SourceMapDecoder:
             source = source.split("\n", 1)[1]
 
         smap: dict[str, Any] = json.loads(source)
+        return self._decode_map(smap)
+
+    def _decode_map(self, smap: dict[str, Any]) -> SourceMapIndex:
+        if "sections" in smap:
+            return self._decode_index_map(smap)
+        return self._decode_regular_map(smap)
+
+    def _decode_regular_map(self, smap: dict[str, Any]) -> SourceMapIndex:
         sources: list[str] = list(smap["sources"])
         source_root: str | None = smap.get("sourceRoot")
         names: list[str] = list(map(str, smap.get("names", [])))
@@ -183,6 +196,69 @@ class SourceMapDecoder:
                 index[(dst_line, dst_col)] = token
 
                 # Insert into specific line index
+                line_index[dst_line].append(dst_col)
+
+        return SourceMapIndex(smap, tokens, line_index, index, sources)
+
+    def _decode_index_map(self, smap: dict[str, Any]) -> SourceMapIndex:
+        sections = smap["sections"]
+        if not isinstance(sections, list):
+            raise SourceMapDecodeError("Sections must be a list")
+
+        tokens: list[Token] = []
+        line_index: list[list[int]] = []
+        index: dict[tuple[int, int], Token] = {}
+        sources: list[str] = []
+        previous_offset: tuple[int, int] | None = None
+
+        for section_number, section in enumerate(sections):
+            if not isinstance(section, dict):
+                raise SourceMapDecodeError(f"Section {section_number} is not an object")
+
+            offset = section.get("offset")
+            if not isinstance(offset, dict):
+                raise SourceMapDecodeError(f"Section {section_number} has no offset object")
+
+            line_offset = offset.get("line")
+            column_offset = offset.get("column")
+            if not isinstance(line_offset, int) or not isinstance(column_offset, int):
+                raise SourceMapDecodeError(f"Section {section_number} has a non-integer offset")
+            if line_offset < 0 or column_offset < 0:
+                raise SourceMapDecodeError(f"Section {section_number} has a negative offset")
+
+            current_offset = (line_offset, column_offset)
+            if previous_offset is not None and current_offset <= previous_offset:
+                raise SourceMapDecodeError("Sections must be sorted by offset and must not overlap")
+            if tokens and (tokens[-1].dst_line, tokens[-1].dst_col) >= current_offset:
+                raise SourceMapDecodeError("Sections must not overlap")
+            previous_offset = current_offset
+
+            if "map" not in section:
+                if "url" in section:
+                    raise SourceMapDecodeError("Sections with a url are not supported")
+                raise SourceMapDecodeError(f"Section {section_number} has no map object")
+
+            map_data = section["map"]
+            if not isinstance(map_data, dict):
+                raise SourceMapDecodeError(f"Section {section_number} has no map object")
+
+            section_index = self._decode_map(map_data)
+            for source in section_index.sources:
+                if source not in sources:
+                    sources.append(source)
+
+            needed_lines = line_offset + len(section_index.line_index)
+            if needed_lines > len(line_index):
+                line_index.extend([] for _ in range(needed_lines - len(line_index)))
+
+            for token in section_index.tokens:
+                dst_line = token.dst_line + line_offset
+                dst_col = token.dst_col + (column_offset if token.dst_line == 0 else 0)
+                new_token = Token(
+                    dst_line, dst_col, token.src, token.src_line, token.src_col, token.name
+                )
+                tokens.append(new_token)
+                index[(dst_line, dst_col)] = new_token
                 line_index[dst_line].append(dst_col)
 
         return SourceMapIndex(smap, tokens, line_index, index, sources)

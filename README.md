@@ -23,6 +23,11 @@ $ pip install sourcemap
 <Token: dst_line=10 dst_column=10 src='jquery.js' src_line=50 src_col=200 name='lol'>
 ```
 
+### Indexed source maps
+Source maps with a `sections` field are supported. `sourcemap.loads()`
+merges every section into one `SourceMapIndex` and adjusts the destination
+positions by each section offset.
+
 ### Get lines of context
 ```python
 # Load in our original minified file
