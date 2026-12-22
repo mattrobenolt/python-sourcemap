@@ -28,8 +28,6 @@ const Offset = struct {
 
 const Builder = struct {
     index: *Index,
-    arena: Allocator,
-    base: Allocator,
     tokens: std.ArrayList(Token) = .empty,
     merged_sources: std.ArrayList(?[]const u8) = .empty,
     merged_names: std.ArrayList([]const u8) = .empty,
@@ -53,7 +51,8 @@ const Builder = struct {
 
         const mappings = self.mappings orelse return error.MissingField;
         if (!self.has_sources) return error.MissingField;
-        try resolveSources(self.arena, self.sources.items, self.source_root);
+        const arena = self.allocator();
+        try resolveSources(arena, self.sources.items, self.source_root);
 
         self.index.sources = self.sources.items;
         self.index.names = self.names.items;
@@ -61,8 +60,12 @@ const Builder = struct {
             @intCast(self.sources.items.len),
             @intCast(self.names.items.len),
         );
-        self.index.line_count = try decoder.decode(self.arena, mappings, &self.tokens);
+        self.index.line_count = try decoder.decode(arena, mappings, &self.tokens);
         self.index.tokens = self.tokens.items;
+    }
+
+    fn allocator(self: *Builder) Allocator {
+        return self.index.allocator();
     }
 };
 
@@ -79,25 +82,20 @@ pub fn deinit(self: *Parser) void {
 
 /// Parse a source map JSON document into a native index.
 pub fn parseInput(index: *Index, input: []const u8) Error!void {
-    const arena = index.arena.allocator();
+    const arena = index.allocator();
     index.raw = try arena.dupe(u8, input);
-    var parser: Parser = .init(index.arena.child_allocator, index.raw);
+    var parser: Parser = .init(index.baseAllocator(), index.raw);
     defer parser.deinit();
     try parser.parseMap(index);
     try parser.expectEnd();
 }
 
 fn parseMap(self: *Parser, index: *Index) Error!void {
-    const arena = index.arena.allocator();
-    try self.expectToken(arena, .object_begin);
-    var builder: Builder = .{
-        .index = index,
-        .arena = arena,
-        .base = index.arena.child_allocator,
-    };
+    var builder: Builder = .{ .index = index };
+    try self.expectToken(builder.allocator(), .object_begin);
 
     while (true) {
-        const token = try self.nextToken(arena);
+        const token = try self.nextToken(builder.allocator());
         switch (token) {
             .object_end => break,
             .string => |key| try self.parseMapField(&builder, key),
@@ -116,10 +114,10 @@ fn parseMapField(self: *Parser, builder: *Builder, key: []const u8) Error!void {
         sourceRoot,
         sections,
     }, key) orelse return self.skipValue()) {
-        .mappings => builder.mappings = try self.nextString(builder.arena),
+        .mappings => builder.mappings = try self.nextString(builder.allocator()),
         .sources => try self.parseSources(builder),
         .names => try self.parseNames(builder),
-        .sourceRoot => builder.source_root = try self.nextString(builder.arena),
+        .sourceRoot => builder.source_root = try self.nextString(builder.allocator()),
         .sections => {
             builder.has_sections = true;
             try self.parseSections(builder);
@@ -130,14 +128,14 @@ fn parseMapField(self: *Parser, builder: *Builder, key: []const u8) Error!void {
 fn parseSources(self: *Parser, builder: *Builder) Error!void {
     builder.sources = .empty;
     builder.has_sources = true;
-    try self.expectToken(builder.arena, .array_begin);
+    try self.expectToken(builder.allocator(), .array_begin);
     while (true) {
-        const token = try self.nextToken(builder.arena);
+        const token = try self.nextToken(builder.allocator());
         switch (token) {
             .array_end => break,
-            .string => |value| try builder.sources.append(builder.arena, value),
-            .allocated_string => |value| try builder.sources.append(builder.arena, value),
-            .null => try builder.sources.append(builder.arena, null),
+            .string => |value| try builder.sources.append(builder.allocator(), value),
+            .allocated_string => |value| try builder.sources.append(builder.allocator(), value),
+            .null => try builder.sources.append(builder.allocator(), null),
             else => return error.InvalidField,
         }
     }
@@ -145,22 +143,22 @@ fn parseSources(self: *Parser, builder: *Builder) Error!void {
 
 fn parseNames(self: *Parser, builder: *Builder) Error!void {
     builder.names = .empty;
-    try self.expectToken(builder.arena, .array_begin);
+    try self.expectToken(builder.allocator(), .array_begin);
     while (true) {
-        const token = try self.nextToken(builder.arena);
+        const token = try self.nextToken(builder.allocator());
         switch (token) {
             .array_end => break,
-            .string => |value| try builder.names.append(builder.arena, value),
-            .allocated_string => |value| try builder.names.append(builder.arena, value),
+            .string => |value| try builder.names.append(builder.allocator(), value),
+            .allocated_string => |value| try builder.names.append(builder.allocator(), value),
             else => return error.InvalidField,
         }
     }
 }
 
 fn parseSections(self: *Parser, builder: *Builder) Error!void {
-    try self.expectToken(builder.arena, .array_begin);
+    try self.expectToken(builder.allocator(), .array_begin);
     while (true) {
-        const token = try self.nextToken(builder.arena);
+        const token = try self.nextToken(builder.allocator());
         switch (token) {
             .array_end => break,
             .object_begin => try self.parseSection(builder),
@@ -174,11 +172,11 @@ fn parseSection(self: *Parser, builder: *Builder) Error!void {
     var offset_column: ?u32 = null;
     var has_map = false;
     var has_url = false;
-    var section: Index = .init(builder.base);
+    var section: Index = .init(builder.index.baseAllocator());
     defer section.deinit();
 
     while (true) {
-        const token = try self.nextToken(builder.arena);
+        const token = try self.nextToken(builder.allocator());
         switch (token) {
             .object_end => break,
             .string => |key| try self.parseSectionField(
@@ -223,7 +221,7 @@ fn parseSectionField(
 ) Error!void {
     switch (stringToEnum(enum { offset, map, url }, key) orelse return self.skipValue()) {
         .offset => {
-            const offset = try self.parseOffset(builder.arena);
+            const offset = try self.parseOffset(builder.allocator());
             offset_line.* = offset.line;
             offset_column.* = offset.column;
         },
@@ -274,14 +272,15 @@ fn mergeSection(builder: *Builder, section: *Index, offset: Offset) Error!void {
     try checkSectionOrder(builder, offset);
     builder.previous_offset = offset;
 
+    const arena = builder.allocator();
     var source_map: std.ArrayList(i32) = .empty;
     for (section.sources) |source| {
-        try source_map.append(builder.arena, try mergeSource(builder, source));
+        try source_map.append(arena, try mergeSource(builder, source));
     }
 
     const name_offset: i64 = @intCast(builder.merged_names.items.len);
     for (section.names) |name| {
-        try builder.merged_names.append(builder.arena, try builder.arena.dupe(u8, name));
+        try builder.merged_names.append(arena, try arena.dupe(u8, name));
     }
 
     for (section.tokens) |token| {
@@ -317,12 +316,12 @@ fn mergeSource(builder: *Builder, source: ?[]const u8) Error!i32 {
         if (optionalEql(existing, source)) return @intCast(position);
     }
     const copied: ?[]const u8 = if (source) |value|
-        try builder.arena.dupe(u8, value)
+        try builder.allocator().dupe(u8, value)
     else
         null;
     if (builder.merged_sources.items.len > math.maxInt(i32)) return error.OffsetOutOfRange;
     const position: i32 = @intCast(builder.merged_sources.items.len);
-    try builder.merged_sources.append(builder.arena, copied);
+    try builder.merged_sources.append(builder.allocator(), copied);
     return position;
 }
 
@@ -350,7 +349,7 @@ fn appendOffsetToken(
         name_id = @intCast(mapped);
     }
 
-    try builder.tokens.append(builder.arena, .{
+    try builder.tokens.append(builder.allocator(), .{
         .dst_line = @intCast(line_value),
         .dst_col = @intCast(col_value),
         .src_id = src_id,

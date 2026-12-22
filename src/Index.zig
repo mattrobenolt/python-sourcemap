@@ -26,6 +26,16 @@ pub fn deinit(self: *Index) void {
     self.* = undefined;
 }
 
+/// Allocator for data owned by this index's arena.
+pub fn allocator(self: *Index) Allocator {
+    return self.arena.allocator();
+}
+
+/// Allocator that backs this index's arena, for temporary allocations.
+pub fn baseAllocator(self: *const Index) Allocator {
+    return self.arena.child_allocator;
+}
+
 /// Find the token at or before the generated position, or null when none exists.
 pub fn lookup(self: *const Index, line: i64, column: i64) ?Token {
     if (line < 0 or column < 0) return null;
