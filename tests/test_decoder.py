@@ -15,6 +15,10 @@ class DecoderTestCase(unittest.TestCase):
         self.assertEqual(len(index), 1)
         self.assertEqual(index.lookup(0, 0).src, "a.js")
 
+    def test_index_property(self):
+        index = sourcemap.loads('{"version": 3, "sources": ["a.js"], "mappings": "AAAA,KAAA"}')
+        self.assertEqual(index.index[(0, 5)], index.lookup(0, 5))
+
     def test_negative_offset_raises_decode_error(self):
         source_map = '{"version": 3, "sources": [], "names": [], "mappings": "D"}'
         with self.assertRaises(SourceMapDecodeError):
