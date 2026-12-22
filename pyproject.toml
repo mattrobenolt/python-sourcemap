@@ -31,9 +31,10 @@ Issues = "https://github.com/mattrobenolt/python-sourcemap/issues"
 [dependency-groups]
 dev = [
     "pytest",
-    "ruff",
-    "ty",
 ]
+
+[tool.uv]
+preview-features = ["format-command", "check-command"]
 
 [build-system]
 requires = ["uv_build>=0.9.0,<0.15.0"]

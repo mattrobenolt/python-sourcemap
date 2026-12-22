@@ -39,13 +39,18 @@ just lint
 
 Or:
 ```
-uv run ruff check
-uv run ty check
+uv check
+uv format --check
 ```
 
 ## Formatting
 ```
 just fmt
+```
+
+Or:
+```
+uv format
 ```
 
 ## Building

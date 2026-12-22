@@ -11,8 +11,7 @@ sync:
 [doc('Format code')]
 [group('dev')]
 fmt:
-    uv run ruff check --select I --fix
-    uv run ruff format
+    uv format
 
 [doc('Remove build artifacts')]
 [group('dev')]
@@ -27,8 +26,8 @@ test:
 [doc('Run linters')]
 [group('test')]
 lint:
-    uv run ruff check
-    uv run ty check
+    uv check
+    uv format --check
 
 [doc('Lint GitHub Actions workflows')]
 [group('test')]
