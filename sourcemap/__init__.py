@@ -41,22 +41,45 @@ def loads(source: str, cls: type[SourceMapDecoder] | None = None) -> SourceMapIn
     return cls().decode(source)
 
 
+_SOURCE_MAPPING_URL_PRAGMAS = ("//# sourceMappingURL=", "//@ sourceMappingURL=")
+
+
 def discover(source: str) -> str | None:
     """Given a JavaScript file, find the sourceMappingURL line"""
-    lines = source.splitlines()
     # Source maps are only going to exist at either the top or bottom of the document.
     # Technically, there isn't anything indicating *where* it should exist, so we
     # are generous and assume it's somewhere either in the first or last 5 lines.
     # If it's somewhere else in the document, you're probably doing it wrong.
-    if len(lines) > 10:
-        possibilities = lines[:5] + lines[-5:]
-    else:
-        possibilities = lines
+    line_starts = []
+    position = 0
+    for _ in range(5):
+        line_starts.append(position)
+        newline = source.find("\n", position)
+        if newline == -1:
+            break
+        position = newline + 1
 
-    for line in set(possibilities):
-        pragma = line[:21]
-        if pragma == "//# sourceMappingURL=" or pragma == "//@ sourceMappingURL=":
-            # We want everything AFTER the pragma, which is 21 chars long
-            return line[21:].rstrip()
+    position = len(source)
+    for _ in range(5):
+        if position <= 0:
+            break
+        newline = source.rfind("\n", 0, position - 1)
+        line_start = newline + 1
+        line_starts.append(line_start)
+        position = line_start
+        if line_start == 0:
+            break
+
+    checked = set()
+    for start in line_starts:
+        if start in checked:
+            continue
+        checked.add(start)
+        for pragma in _SOURCE_MAPPING_URL_PRAGMAS:
+            if source.startswith(pragma, start):
+                end = source.find("\n", start)
+                if end == -1:
+                    end = len(source)
+                return source[start + len(pragma) : end].rstrip()
     # XXX: Return None or raise an exception?
     return None
