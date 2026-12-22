@@ -6,6 +6,7 @@ const math = std.math;
 const mem = std.mem;
 const Allocator = mem.Allocator;
 const stringToEnum = std.meta.stringToEnum;
+const testing = std.testing;
 
 const Decoder = @import("Decoder.zig");
 const Index = @import("Index.zig");
@@ -463,8 +464,6 @@ fn optionalEql(left: ?[]const u8, right: ?[]const u8) bool {
     if (left == null or right == null) return false;
     return mem.eql(u8, left.?, right.?);
 }
-
-const testing = std.testing;
 
 test "parse regular map without names" {
     var index: Index = .init(testing.allocator);

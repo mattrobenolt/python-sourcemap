@@ -31,9 +31,6 @@ const decode_table: [256]u8 = blk: {
     break :blk table;
 };
 
-const max_u32: i64 = math.maxInt(u32);
-const max_i32: i64 = math.maxInt(i32);
-
 sources_len: u32,
 names_len: u32,
 dst_line: u32 = 0,
@@ -109,7 +106,7 @@ fn finishSegment(
         if (self.src_id < 0 or self.src_id >= self.sources_len) {
             return error.SourceOutOfRange;
         }
-        if (self.src_id > max_i32) return error.OffsetOutOfRange;
+        if (self.src_id > math.maxInt(i32)) return error.OffsetOutOfRange;
         src_id = @intCast(self.src_id);
         self.src_line = try addChecked(self.src_line, self.fields[2]);
         self.src_col = try addChecked(self.src_col, self.fields[3]);
@@ -118,7 +115,7 @@ fn finishSegment(
             if (self.name_id < 0 or self.name_id >= self.names_len) {
                 return error.NameOutOfRange;
             }
-            if (self.name_id > max_i32) return error.OffsetOutOfRange;
+            if (self.name_id > math.maxInt(i32)) return error.OffsetOutOfRange;
             name_id = @intCast(self.name_id);
         }
     }
@@ -126,7 +123,10 @@ fn finishSegment(
     if (self.dst_col < 0 or self.src_line < 0 or self.src_col < 0) {
         return error.NegativeOffset;
     }
-    if (self.dst_col > max_u32 or self.src_line > max_u32 or self.src_col > max_u32) {
+    if (self.dst_col > math.maxInt(u32) or
+        self.src_line > math.maxInt(u32) or
+        self.src_col > math.maxInt(u32))
+    {
         return error.OffsetOutOfRange;
     }
 
