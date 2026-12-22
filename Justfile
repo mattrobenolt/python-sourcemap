@@ -23,6 +23,11 @@ clean:
 test:
     uv run pytest -v
 
+[doc('Run pytest benchmarks')]
+[group('test')]
+bench:
+    uv run pytest benchmarks --benchmark-only
+
 [doc('Run linters')]
 [group('test')]
 lint:

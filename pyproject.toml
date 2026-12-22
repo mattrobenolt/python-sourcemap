@@ -32,6 +32,7 @@ Issues = "https://github.com/mattrobenolt/python-sourcemap/issues"
 [dependency-groups]
 dev = [
     "pytest",
+    "pytest-benchmark",
 ]
 
 [tool.uv]

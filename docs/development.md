@@ -32,6 +32,18 @@ Or without just:
 uv run pytest -v
 ```
 
+## Benchmarking
+```
+just bench
+```
+
+Or:
+```
+uv run pytest benchmarks --benchmark-only
+```
+
+Use `--benchmark-save` and `--benchmark-compare` to compare runs.
+
 ## Linting
 ```
 just lint
