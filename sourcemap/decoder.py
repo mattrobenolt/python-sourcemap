@@ -106,7 +106,7 @@ class SourceMapDecoder:
         smap: dict[str, Any] = json.loads(source)
         sources: list[str] = list(smap["sources"])
         source_root: str | None = smap.get("sourceRoot")
-        names: list[str] = list(map(str, smap["names"]))
+        names: list[str] = list(map(str, smap.get("names", [])))
         mappings: str = smap["mappings"]
         lines = mappings.split(";")
 
