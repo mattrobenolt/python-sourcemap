@@ -1,4 +1,5 @@
 //! VLQ decoder for the mappings field of a regular source map.
+//! Derived from the Python decoder, which is based on martine/python-sourcemap.
 
 const std = @import("std");
 const ArrayList = std.ArrayList;

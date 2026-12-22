@@ -4,8 +4,8 @@ version = "0.2.1"
 description = "Parse JavaScript source maps."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "BSD-3-Clause"
-license-files = ["LICENSE"]
+license = "BSD-3-Clause AND Apache-2.0"
+license-files = ["LICENSE", "LICENSE.Apache", "NOTICE"]
 authors = [{ name = "Matt Robenolt", email = "m@robenolt.com" }]
 dependencies = []
 classifiers = [

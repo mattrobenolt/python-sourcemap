@@ -3,7 +3,7 @@ sourcemap.exceptions
 ~~~~~~~~~~~~~~~~~~~~
 
 :copyright: (c) 2013 by Matt Robenolt
-:license: BSD, see LICENSE for more details.
+:license: BSD-3-Clause AND Apache-2.0, see LICENSE and LICENSE.Apache.
 """
 
 

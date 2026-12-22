@@ -55,5 +55,10 @@ positions by each section offset.
  * Python 3.14
  * Python 3.15
 
+## License
+The project is distributed under `BSD-3-Clause AND Apache-2.0`. See
+[LICENSE](LICENSE), [LICENSE.Apache](LICENSE.Apache), and
+[NOTICE](NOTICE).
+
 ## Development
 See [docs/development.md](docs/development.md).

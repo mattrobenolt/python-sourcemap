@@ -1,0 +1,14 @@
+sourcemap
+Copyright (c) 2013 Matt Robenolt and contributors
+
+This product includes software derived from python-sourcemap
+(https://github.com/martine/python-sourcemap), originally written by
+Evan Martin and licensed under the Apache License, Version 2.0.
+
+The source map decoder and object model in this repository are modified
+versions of that original work. Changes include Python 3 support, indexed
+source maps, rewritten VLQ decoding, and a native Zig implementation.
+
+The Apache License, Version 2.0 is provided in LICENSE.Apache.
+The project is distributed under the combined terms BSD-3-Clause AND
+Apache-2.0. The BSD 3-Clause text is in LICENSE.

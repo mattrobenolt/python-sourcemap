@@ -2,13 +2,13 @@
 sourcemap.decoder
 ~~~~~~~~~~~~~~~~~
 
-Includes source from:
+Includes code derived from:
     https://github.com/martine/python-sourcemap
-Original source under Apache license, see:
-    https://github.com/martine/python-sourcemap/blob/master/COPYING
+Original source copyright Evan Martin, licensed under the Apache License,
+Version 2.0. See LICENSE.Apache and NOTICE.
 
 :copyright: (c) 2013 by Matt Robenolt
-:license: BSD, see LICENSE for more details.
+:license: BSD-3-Clause AND Apache-2.0, see LICENSE and LICENSE.Apache.
 """
 
 from __future__ import annotations
