@@ -3,7 +3,9 @@
 
 const std = @import("std");
 const ArrayList = std.ArrayList;
+const math = std.math;
 const Allocator = std.mem.Allocator;
+const testing = std.testing;
 
 const Token = @import("Token.zig");
 
@@ -20,8 +22,8 @@ pub const Error = error{
     OffsetOutOfRange,
 };
 
-const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const decode_table: [256]u8 = blk: {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     var table: [256]u8 = @splat(255);
     for (alphabet, 0..) |letter, i| table[letter] = @intCast(i);
     table[','] = 64;
@@ -29,8 +31,8 @@ const decode_table: [256]u8 = blk: {
     break :blk table;
 };
 
-const max_u32: i64 = std.math.maxInt(u32);
-const max_i32: i64 = std.math.maxInt(i32);
+const max_u32: i64 = math.maxInt(u32);
+const max_i32: i64 = math.maxInt(i32);
 
 sources_len: u32,
 names_len: u32,
@@ -72,7 +74,7 @@ pub fn decode(
     return self.line_count;
 }
 
-fn digit(self: *Decoder, code: u8) Error!void {
+fn digit(self: *Decoder, code: u8) !void {
     self.value |= @as(u64, code & 31) << self.shift;
     if (code & 32 != 0) {
         if (self.shift >= 55) return error.InvalidSegment;
@@ -85,7 +87,7 @@ fn digit(self: *Decoder, code: u8) Error!void {
     if (self.field_count < self.fields.len) {
         self.fields[self.field_count] = signed;
     }
-    if (self.field_count < std.math.maxInt(u16)) self.field_count += 1;
+    if (self.field_count < math.maxInt(u16)) self.field_count += 1;
     self.value = 0;
     self.shift = 0;
 }
@@ -142,19 +144,17 @@ fn finishSegment(
     self.field_count = 0;
 }
 
-fn nextLine(self: *Decoder) Error!void {
-    if (self.dst_line == std.math.maxInt(u32)) return error.OffsetOutOfRange;
-    if (self.line_count == std.math.maxInt(u32)) return error.OffsetOutOfRange;
+fn nextLine(self: *Decoder) !void {
+    if (self.dst_line == math.maxInt(u32)) return error.OffsetOutOfRange;
+    if (self.line_count == math.maxInt(u32)) return error.OffsetOutOfRange;
     self.dst_line += 1;
     self.line_count += 1;
     self.dst_col = 0;
 }
 
-fn addChecked(left: i64, right: i64) Error!i64 {
-    return std.math.add(i64, left, right) catch error.OffsetOutOfRange;
+fn addChecked(left: i64, right: i64) !i64 {
+    return math.add(i64, left, right) catch error.OffsetOutOfRange;
 }
-
-const testing = std.testing;
 
 test "decode simple mappings" {
     var decoder: Decoder = .init(1, 0);

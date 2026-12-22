@@ -46,6 +46,6 @@ jobs:
         with:
           version: 0.17.1
       - name: Build wheel
-        run: uvx --python 3.15 --from "git+https://github.com/mattrobenolt/alloconda@90e4e9c8981b57a8c6ff234bbb7c8c27930debf9#subdirectory=python/alloconda" alloconda wheel --python-version ${{ matrix.python-version }} --manylinux 2_28 --arch x86_64
+        run: uvx --python 3.15 --from "git+https://github.com/mattrobenolt/alloconda@56c9627e29d07b9cf85f30098b476553cd13fdcd#subdirectory=python/alloconda" alloconda wheel --python-version ${{ matrix.python-version }} --manylinux 2_28 --arch x86_64
       - name: Run tests
         run: uv run --python ${{ matrix.python-version }} --isolated --no-project --with pytest --with dist/sourcemap-*.whl pytest -v tests

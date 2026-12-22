@@ -2,7 +2,9 @@
 
 const std = @import("std");
 const ArenaAllocator = std.heap.ArenaAllocator;
+const math = std.math;
 const Allocator = std.mem.Allocator;
+const testing = std.testing;
 
 const Token = @import("Token.zig");
 
@@ -15,8 +17,8 @@ names: []const []const u8 = &.{},
 raw: []const u8 = &.{},
 line_count: u32 = 1,
 
-pub fn init(allocator: Allocator) Index {
-    return .{ .arena = .init(allocator) };
+pub fn init(gpa: Allocator) Index {
+    return .{ .arena = .init(gpa) };
 }
 
 pub fn deinit(self: *Index) void {
@@ -27,7 +29,7 @@ pub fn deinit(self: *Index) void {
 /// Find the token at or before the generated position, or null when none exists.
 pub fn lookup(self: *const Index, line: i64, column: i64) ?Token {
     if (line < 0 or column < 0) return null;
-    if (line > std.math.maxInt(u32) or column > std.math.maxInt(u32)) return null;
+    if (line > math.maxInt(u32) or column > math.maxInt(u32)) return null;
 
     const target_line: u32 = @intCast(line);
     const target_col: u32 = @intCast(column);
@@ -49,8 +51,6 @@ pub fn lookup(self: *const Index, line: i64, column: i64) ?Token {
     const token = self.tokens[@intCast(low - 1)];
     return if (token.dst_line == target_line) token else null;
 }
-
-const testing = std.testing;
 
 test "lookup finds the closest token on a line" {
     const tokens: [4]Token = .{

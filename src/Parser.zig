@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const Scanner = std.json.Scanner;
+const math = std.math;
 const mem = std.mem;
 const Allocator = mem.Allocator;
 
@@ -18,10 +19,6 @@ pub const Error = Decoder.Error || error{
     InvalidSection,
     UnsupportedSection,
 };
-
-const max_value_len: usize = std.math.maxInt(u32);
-const max_u32: i64 = std.math.maxInt(u32);
-const max_i32: i64 = std.math.maxInt(i32);
 
 const Offset = struct {
     line: u32,
@@ -290,7 +287,7 @@ fn mergeSection(builder: *Builder, section: *Index, offset: Offset) Error!void {
     }
 
     const needed: i64 = @as(i64, offset.line) + @as(i64, section.line_count);
-    if (needed > max_u32) return error.OffsetOutOfRange;
+    if (needed > math.maxInt(u32)) return error.OffsetOutOfRange;
     const needed_u32: u32 = @intCast(needed);
     builder.line_count = @max(builder.line_count, needed_u32);
 }
@@ -321,7 +318,7 @@ fn mergeSource(builder: *Builder, source: ?[]const u8) Error!i32 {
         try builder.arena.dupe(u8, value)
     else
         null;
-    if (builder.merged_sources.items.len > max_i32) return error.OffsetOutOfRange;
+    if (builder.merged_sources.items.len > math.maxInt(i32)) return error.OffsetOutOfRange;
     const position: i32 = @intCast(builder.merged_sources.items.len);
     try builder.merged_sources.append(builder.arena, copied);
     return position;
@@ -335,10 +332,10 @@ fn appendOffsetToken(
     name_offset: i64,
 ) Error!void {
     const line_value: i64 = @as(i64, token.dst_line) + @as(i64, offset.line);
-    if (line_value > max_u32) return error.OffsetOutOfRange;
+    if (line_value > math.maxInt(u32)) return error.OffsetOutOfRange;
     var col_value: i64 = token.dst_col;
     if (token.dst_line == 0) col_value += offset.column;
-    if (col_value > max_u32) return error.OffsetOutOfRange;
+    if (col_value > math.maxInt(u32)) return error.OffsetOutOfRange;
 
     const src_id: i32 = if (token.src_id >= 0)
         source_map[@intCast(token.src_id)]
@@ -347,7 +344,7 @@ fn appendOffsetToken(
     var name_id: i32 = -1;
     if (token.name_id >= 0) {
         const mapped: i64 = @as(i64, token.name_id) + name_offset;
-        if (mapped > max_i32) return error.OffsetOutOfRange;
+        if (mapped > math.maxInt(i32)) return error.OffsetOutOfRange;
         name_id = @intCast(mapped);
     }
 
@@ -389,7 +386,7 @@ fn nextToken(self: *Parser, allocator: Allocator) Error!Scanner.Token {
     return self.scanner.nextAllocMax(
         allocator,
         .alloc_if_needed,
-        max_value_len,
+        math.maxInt(u32),
     ) catch |err| switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         error.SyntaxError,
@@ -415,7 +412,7 @@ fn nextU32(self: *Parser, allocator: Allocator) Error!u32 {
         else => return error.InvalidField,
     };
     const value = std.fmt.parseInt(i64, text, 10) catch return error.InvalidField;
-    if (value < 0 or value > max_u32) return error.InvalidField;
+    if (value < 0 or value > math.maxInt(u32)) return error.InvalidField;
     return @intCast(value);
 }
 
