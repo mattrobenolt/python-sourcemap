@@ -30,7 +30,7 @@ jobs:
           version: 0.17.1
           use-cache: false
       - name: Build wheels
-        run: uvx --python 3.15 --from "git+https://github.com/mattrobenolt/alloconda@a4ab667d3f97bb59fabaee8111cc15ed044de4f7#subdirectory=python/alloconda" alloconda wheel-all --include-musllinux --python-version 3.11 --python-version 3.12 --python-version 3.13 --python-version 3.14 --python-version 3.15
+        run: uvx --python 3.15 --from "git+https://github.com/mattrobenolt/alloconda@70fe7762cbdc5bedb1dddc11211d74830c821577#subdirectory=python/alloconda" alloconda wheel-all --include-musllinux --python-version 3.11 --python-version 3.12 --python-version 3.13 --python-version 3.14 --python-version 3.15
       - name: Build source distribution
         run: uv build --sdist
       - name: Check distributions

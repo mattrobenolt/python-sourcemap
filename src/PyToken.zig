@@ -19,24 +19,14 @@ const State = struct {
     }
 
     pub fn traverse(self: *State, visit: py.c.visitproc, arg: ?*anyopaque) c_int {
-        const visit_fn = visit orelse return 0;
-        if (self.src) |obj| {
-            const result = visit_fn(obj.ptr, arg);
-            if (result != 0) return result;
-        }
-        if (self.name) |obj| {
-            return visit_fn(obj.ptr, arg);
-        }
-        return 0;
+        const result = py.visitOptional(self.src, visit, arg);
+        if (result != 0) return result;
+        return py.visitOptional(self.name, visit, arg);
     }
 
     pub fn clear(self: *State) void {
-        const src = self.src;
-        self.src = null;
-        if (src) |obj| obj.deinit();
-        const name = self.name;
-        self.name = null;
-        if (name) |obj| obj.deinit();
+        py.clearOptional(&self.src);
+        py.clearOptional(&self.name);
     }
 };
 
@@ -114,7 +104,7 @@ pub fn fromParts(
 }
 
 fn tokenInit(
-    self: py.Object,
+    state: *State,
     dst_line: i64,
     dst_col: i64,
     src: ?py.Object,
@@ -122,7 +112,6 @@ fn tokenInit(
     src_col: i64,
     name: ?py.Object,
 ) !void {
-    const state = try CLASS.payloadFrom(self);
     const new_src: ?py.Object = if (src) |obj| obj.incref() else null;
     const new_name: ?py.Object = if (name) |obj| obj.incref() else null;
     state.clear();
@@ -134,17 +123,15 @@ fn tokenInit(
     state.name = new_name;
 }
 
-fn tokenStr(self: py.Object) !py.Object {
-    const state = try CLASS.payloadFrom(self);
+fn tokenStr(state: *State) !py.Object {
     const target: py.Object = if (state.name) |obj| obj else py.none();
     return target.str();
 }
 
-fn tokenRepr(self: py.Object) !py.Object {
+fn tokenRepr(state: *State) !py.Object {
     var arena = py.arenaAllocator();
     defer arena.deinit();
     const allocator = arena.allocator();
-    const state = try CLASS.payloadFrom(self);
     const src_text = try reprText(allocator, state.src);
     const name_text = try reprText(allocator, state.name);
     const text = try allocator.print(
@@ -154,83 +141,76 @@ fn tokenRepr(self: py.Object) !py.Object {
     return .from(text);
 }
 
-fn tokenEq(self: py.Object, other: py.Object) !?bool {
-    const left = try CLASS.payloadFrom(self);
+fn tokenEq(state: *State, other: py.Object) !?bool {
     const right = CLASS.payloadFromOrNull(other) orelse return null;
-    if (left.dst_line != right.dst_line or
-        left.dst_col != right.dst_col or
-        left.src_line != right.src_line or
-        left.src_col != right.src_col)
+    if (state.dst_line != right.dst_line or
+        state.dst_col != right.dst_col or
+        state.src_line != right.src_line or
+        state.src_col != right.src_col)
     {
         return false;
     }
-    return (try objectEql(left.src, right.src)) and (try objectEql(left.name, right.name));
+    return (try objectEql(state.src, right.src)) and (try objectEql(state.name, right.name));
 }
 
-fn tokenNe(self: py.Object, other: py.Object) !?bool {
-    const equal = try tokenEq(self, other);
+fn tokenNe(state: *State, other: py.Object) !?bool {
+    const equal = try tokenEq(state, other);
     if (equal) |value| return !value;
     return null;
 }
 
-fn getDstLine(self: py.Object) !i64 {
-    return (try CLASS.payloadFrom(self)).dst_line;
+fn getDstLine(state: *State) !i64 {
+    return state.dst_line;
 }
 
-fn setDstLine(self: py.Object, value: i64) !void {
-    (try CLASS.payloadFrom(self)).dst_line = value;
+fn setDstLine(state: *State, value: i64) !void {
+    state.dst_line = value;
 }
 
-fn getDstCol(self: py.Object) !i64 {
-    return (try CLASS.payloadFrom(self)).dst_col;
+fn getDstCol(state: *State) !i64 {
+    return state.dst_col;
 }
 
-fn setDstCol(self: py.Object, value: i64) !void {
-    (try CLASS.payloadFrom(self)).dst_col = value;
+fn setDstCol(state: *State, value: i64) !void {
+    state.dst_col = value;
 }
 
-fn getSrc(self: py.Object) !py.Object {
-    const state = try CLASS.payloadFrom(self);
+fn getSrc(state: *State) !py.Object {
     const value: py.Object = if (state.src) |obj| obj else py.none();
     return value.incref();
 }
 
-fn setSrc(self: py.Object, value: ?py.Object) !void {
-    const state = try CLASS.payloadFrom(self);
+fn setSrc(state: *State, value: ?py.Object) !void {
     const next: ?py.Object = if (value) |obj| obj.incref() else null;
-    const previous = state.src;
+    py.clearOptional(&state.src);
     state.src = next;
-    if (previous) |obj| obj.deinit();
 }
 
-fn getSrcLine(self: py.Object) !i64 {
-    return (try CLASS.payloadFrom(self)).src_line;
+fn getSrcLine(state: *State) !i64 {
+    return state.src_line;
 }
 
-fn setSrcLine(self: py.Object, value: i64) !void {
-    (try CLASS.payloadFrom(self)).src_line = value;
+fn setSrcLine(state: *State, value: i64) !void {
+    state.src_line = value;
 }
 
-fn getSrcCol(self: py.Object) !i64 {
-    return (try CLASS.payloadFrom(self)).src_col;
+fn getSrcCol(state: *State) !i64 {
+    return state.src_col;
 }
 
-fn setSrcCol(self: py.Object, value: i64) !void {
-    (try CLASS.payloadFrom(self)).src_col = value;
+fn setSrcCol(state: *State, value: i64) !void {
+    state.src_col = value;
 }
 
-fn getName(self: py.Object) !py.Object {
-    const state = try CLASS.payloadFrom(self);
+fn getName(state: *State) !py.Object {
     const value: py.Object = if (state.name) |obj| obj else py.none();
     return value.incref();
 }
 
-fn setName(self: py.Object, value: ?py.Object) !void {
-    const state = try CLASS.payloadFrom(self);
+fn setName(state: *State, value: ?py.Object) !void {
     const next: ?py.Object = if (value) |obj| obj.incref() else null;
-    const previous = state.name;
+    py.clearOptional(&state.name);
     state.name = next;
-    if (previous) |obj| obj.deinit();
 }
 
 fn reprText(allocator: Allocator, value: ?py.Object) ![]const u8 {

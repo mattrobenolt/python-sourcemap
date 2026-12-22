@@ -36,24 +36,14 @@ const State = struct {
     }
 
     pub fn traverse(self: *State, visit: py.c.visitproc, arg: ?*anyopaque) c_int {
-        const visit_fn = visit orelse return 0;
-        if (self.sources_cache) |obj| {
-            const result = visit_fn(obj.ptr, arg);
-            if (result != 0) return result;
-        }
-        if (self.names_cache) |obj| {
-            return visit_fn(obj.ptr, arg);
-        }
-        return 0;
+        const result = py.visitOptional(self.sources_cache, visit, arg);
+        if (result != 0) return result;
+        return py.visitOptional(self.names_cache, visit, arg);
     }
 
     pub fn clear(self: *State) void {
-        const sources = self.sources_cache;
-        self.sources_cache = null;
-        if (sources) |obj| obj.deinit();
-        const names = self.names_cache;
-        self.names_cache = null;
-        if (names) |obj| obj.deinit();
+        py.clearOptional(&self.sources_cache);
+        py.clearOptional(&self.names_cache);
     }
 
     fn sourcesList(self: *State) !py.List {
@@ -145,21 +135,18 @@ fn raiseParse(err: Parser.Error) py.PyError {
     };
 }
 
-fn indexLen(self: py.Object) !i64 {
-    const state = try SourceMapIndex.payloadFrom(self);
+fn indexLen(state: *State) !i64 {
     return @intCast(state.index.tokens.len);
 }
 
-fn indexLookup(self: py.Object, line: i64, column: i64) !py.Object {
-    const state = try SourceMapIndex.payloadFrom(self);
+fn indexLookup(state: *State, line: i64, column: i64) !py.Object {
     const token = state.index.lookup(line, column) orelse {
         return py.raise(.IndexError, "no token at position");
     };
     return makeToken(state, token);
 }
 
-fn indexToken(self: py.Object, position: i64) !py.Object {
-    const state = try SourceMapIndex.payloadFrom(self);
+fn indexToken(state: *State, position: i64) !py.Object {
     const count: i64 = @intCast(state.index.tokens.len);
     if (position < 0 or position >= count) {
         return py.raise(.IndexError, "token index out of range");
@@ -167,13 +154,11 @@ fn indexToken(self: py.Object, position: i64) !py.Object {
     return makeToken(state, state.index.tokens.get(@intCast(position)));
 }
 
-fn indexSources(self: py.Object) !py.List {
-    const state = try SourceMapIndex.payloadFrom(self);
+fn indexSources(state: *State) !py.List {
     return state.sourcesList();
 }
 
-fn indexLineIndex(self: py.Object) !py.List {
-    const state = try SourceMapIndex.payloadFrom(self);
+fn indexLineIndex(state: *State) !py.List {
     const line_count = state.index.line_count;
     var outer: py.List = try .init(line_count);
     errdefer outer.deinit();
@@ -196,8 +181,7 @@ fn indexLineIndex(self: py.Object) !py.List {
     return outer;
 }
 
-fn indexRaw(self: py.Object) ![]const u8 {
-    const state = try SourceMapIndex.payloadFrom(self);
+fn indexRaw(state: *State) ![]const u8 {
     return state.index.raw;
 }
 
