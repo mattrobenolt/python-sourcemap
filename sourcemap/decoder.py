@@ -112,7 +112,7 @@ class SourceMapDecoder(object):
         smap = json.loads(source)
         sources = smap['sources']
         sourceRoot = smap.get('sourceRoot')
-        names = list(map(text_type, smap['names']))
+        names = list(map(text_type, smap.get('names', [])))
         mappings = smap['mappings']
         lines = mappings.split(';')
 
