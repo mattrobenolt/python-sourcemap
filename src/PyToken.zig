@@ -77,7 +77,7 @@ pub const CLASS = py.Class("Token", "A Token represents one JavaScript symbol.",
         .get = py.method(getName, .{}),
         .set = py.method(setName, .{}),
     }),
-}).withPayload(State);
+}).withNoDict().withPayload(State);
 
 /// Construct a Token from borrowed source and name objects.
 pub fn fromParts(

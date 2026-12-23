@@ -8,14 +8,18 @@ resolution-markers = [
 
 [[package]]
 name = "alloconda"
-version = "0.0.1a8"
-source = { git = "https://github.com/mattrobenolt/alloconda?subdirectory=python%2Falloconda&rev=70fe7762cbdc5bedb1dddc11211d74830c821577#70fe7762cbdc5bedb1dddc11211d74830c821577" }
+version = "0.0.1a9"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "httpx" },
     { name = "jinja2" },
     { name = "lief" },
     { name = "tomlkit" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8f/c9/88e6385d7e693fee4f76b5981d0d8210267fd970ce39fa409f3f254444ba/alloconda-0.0.1a9.tar.gz", hash = "sha256:95e182c665e873e558e64e920876b276fabdfdfa72a3c44ed13c6d9f7ef5c76f", size = 80867, upload-time = "2026-12-23T21:39:48.223Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/87/26/273f30ec4cf097b0310bae4a632961dd29526554e8c80aea8397db715868/alloconda-0.0.1a9-py3-none-any.whl", hash = "sha256:73c003b71973a2f289844fda0fad03dbedcf9a5caef4c99edd2000f921082558", size = 84844, upload-time = "2026-12-23T21:39:47.056Z" },
 ]
 
 [[package]]
@@ -394,7 +398,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "alloconda", marker = "python_full_version >= '3.14'", git = "https://github.com/mattrobenolt/alloconda?subdirectory=python%2Falloconda&rev=70fe7762cbdc5bedb1dddc11211d74830c821577" },
+    { name = "alloconda", marker = "python_full_version >= '3.14'", specifier = "==0.0.1a9" },
     { name = "pytest" },
     { name = "pytest-benchmark" },
 ]

@@ -29,20 +29,18 @@ Issues = "https://github.com/mattrobenolt/python-sourcemap/issues"
 
 [dependency-groups]
 dev = [
-    "alloconda; python_version >= '3.14'",
+    "alloconda==0.0.1a9; python_version >= '3.14'",
     "pytest",
     "pytest-benchmark",
 ]
 
-[tool.uv.sources]
-alloconda = { git = "https://github.com/mattrobenolt/alloconda", rev = "70fe7762cbdc5bedb1dddc11211d74830c821577", subdirectory = "python/alloconda" }
 
 [tool.uv]
 preview-features = ["format-command", "check-command"]
 
 [build-system]
 requires = [
-    "alloconda[zig] @ git+https://github.com/mattrobenolt/alloconda@70fe7762cbdc5bedb1dddc11211d74830c821577#subdirectory=python/alloconda",
+    "alloconda[zig]==0.0.1a9",
 ]
 build-backend = "alloconda.build_backend"
 
