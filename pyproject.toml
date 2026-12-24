@@ -29,7 +29,7 @@ Issues = "https://github.com/mattrobenolt/python-sourcemap/issues"
 
 [dependency-groups]
 dev = [
-    "alloconda==0.1.0; python_version >= '3.14'",
+    "alloconda==0.1.1; python_version >= '3.14'",
     "pytest",
     "pytest-benchmark",
 ]
