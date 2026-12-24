@@ -40,7 +40,7 @@ preview-features = ["format-command", "check-command"]
 
 [build-system]
 requires = [
-    "alloconda[zig]==0.1.0",
+    "alloconda[zig]==0.1.1",
 ]
 build-backend = "alloconda.build_backend"
 
