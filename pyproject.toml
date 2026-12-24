@@ -29,7 +29,7 @@ Issues = "https://github.com/mattrobenolt/python-sourcemap/issues"
 
 [dependency-groups]
 dev = [
-    "alloconda==0.0.1a9; python_version >= '3.14'",
+    "alloconda==0.1.0; python_version >= '3.14'",
     "pytest",
     "pytest-benchmark",
 ]
@@ -40,7 +40,7 @@ preview-features = ["format-command", "check-command"]
 
 [build-system]
 requires = [
-    "alloconda[zig]==0.0.1a9",
+    "alloconda[zig]==0.1.0",
 ]
 build-backend = "alloconda.build_backend"
 

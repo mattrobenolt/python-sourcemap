@@ -20,8 +20,8 @@ const json_error = py.exception(
 
 const State = struct {
     index: Index,
-    sources_cache: ?py.Object = null,
-    names_cache: ?py.Object = null,
+    sources_cache: ?py.OwnedList = null,
+    names_cache: ?py.OwnedList = null,
 
     pub fn init(self: *State) void {
         self.index = .init(py.allocator);
@@ -35,7 +35,7 @@ const State = struct {
         self.* = undefined;
     }
 
-    pub fn traverse(self: *State, visit: py.c.visitproc, arg: ?*anyopaque) c_int {
+    pub fn traverse(self: *State, visit: py.VisitProc, arg: py.VisitArg) c_int {
         const result = py.visitOptional(self.sources_cache, visit, arg);
         if (result != 0) return result;
         return py.visitOptional(self.names_cache, visit, arg);
@@ -47,34 +47,34 @@ const State = struct {
     }
 
     fn sourcesList(self: *State) !py.List {
-        if (self.sources_cache) |obj| return py.List.fromObject(obj);
+        if (self.sources_cache) |list| return list.borrow();
         const sources = self.index.sources;
         const count: u32 = @intCast(sources.len);
-        var list: py.List = try .init(count);
+        var list: py.OwnedList = try .init(count);
         errdefer list.deinit();
         var i: u32 = 0;
         while (i < count) : (i += 1) {
             const position: usize = @intCast(i);
             try list.set(position, sources[position]);
         }
-        const borrowed: py.List = try .fromObject(list.obj);
-        self.sources_cache = list.obj;
+        const borrowed = list.borrow();
+        self.sources_cache = list;
         return borrowed;
     }
 
     fn namesList(self: *State) !py.List {
-        if (self.names_cache) |obj| return py.List.fromObject(obj);
+        if (self.names_cache) |list| return list.borrow();
         const names = self.index.names;
         const count: u32 = @intCast(names.len);
-        var list: py.List = try .init(count);
+        var list: py.OwnedList = try .init(count);
         errdefer list.deinit();
         var i: u32 = 0;
         while (i < count) : (i += 1) {
             const position: usize = @intCast(i);
             try list.set(position, names[position]);
         }
-        const borrowed: py.List = try .fromObject(list.obj);
-        self.names_cache = list.obj;
+        const borrowed = list.borrow();
+        self.names_cache = list;
         return borrowed;
     }
 };
@@ -109,10 +109,10 @@ pub const MODULE = py.module("Native source map decoding core.", .{
     .JsonError = json_error,
 });
 
-fn loads(input: []const u8) !py.Object {
+fn loads(input: []const u8) !py.OwnedObject {
     const obj = try SourceMapIndex.new();
     errdefer obj.deinit();
-    const state = try SourceMapIndex.payloadFrom(obj);
+    const state = try SourceMapIndex.payloadFrom(obj.borrow());
     Parser.parseInput(&state.index, input) catch |err| return raiseParse(err);
     return obj;
 }
@@ -139,14 +139,14 @@ fn indexLen(state: *State) !i64 {
     return @intCast(state.index.tokens.len);
 }
 
-fn indexLookup(state: *State, line: i64, column: i64) !py.Object {
+fn indexLookup(state: *State, line: i64, column: i64) !py.OwnedObject {
     const token = state.index.lookup(line, column) orelse {
         return py.raise(.IndexError, "no token at position");
     };
     return makeToken(state, token);
 }
 
-fn indexToken(state: *State, position: i64) !py.Object {
+fn indexToken(state: *State, position: i64) !py.OwnedObject {
     const count: i64 = @intCast(state.index.tokens.len);
     if (position < 0 or position >= count) {
         return py.raise(.IndexError, "token index out of range");
@@ -154,20 +154,21 @@ fn indexToken(state: *State, position: i64) !py.Object {
     return makeToken(state, state.index.tokens.get(@intCast(position)));
 }
 
-fn indexSources(state: *State) !py.List {
-    return state.sourcesList();
+fn indexSources(state: *State) !py.OwnedObject {
+    const list = try state.sourcesList();
+    return list.intoObject();
 }
 
-fn indexLineIndex(state: *State) !py.List {
+fn indexLineIndex(state: *State) !py.OwnedObject {
     const line_count = state.index.line_count;
-    var outer: py.List = try .init(line_count);
+    var outer: py.OwnedList = try .init(line_count);
     errdefer outer.deinit();
 
     var line: u32 = 0;
     while (line < line_count) : (line += 1) {
-        var columns: py.List = try .init(0);
+        var columns: py.OwnedList = try .init(0);
         errdefer columns.deinit();
-        try outer.set(@intCast(line), columns);
+        try outer.set(@intCast(line), columns.borrow());
         columns.deinit();
     }
 
@@ -178,14 +179,14 @@ fn indexLineIndex(state: *State) !py.List {
         const columns: py.List = try .fromObject(line_obj);
         try columns.append(@as(i64, token_column));
     }
-    return outer;
+    return outer.intoObject();
 }
 
 fn indexRaw(state: *State) ![]const u8 {
     return state.index.raw;
 }
 
-fn makeToken(state: *State, token: Token) !py.Object {
+fn makeToken(state: *State, token: Token) !py.OwnedObject {
     var src: ?py.Object = null;
     if (token.src_id >= 0) {
         const sources = try state.sourcesList();

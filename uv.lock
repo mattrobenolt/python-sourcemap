@@ -8,7 +8,7 @@ resolution-markers = [
 
 [[package]]
 name = "alloconda"
-version = "0.0.1a9"
+version = "0.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -17,9 +17,9 @@ dependencies = [
     { name = "lief" },
     { name = "tomlkit" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8f/c9/88e6385d7e693fee4f76b5981d0d8210267fd970ce39fa409f3f254444ba/alloconda-0.0.1a9.tar.gz", hash = "sha256:95e182c665e873e558e64e920876b276fabdfdfa72a3c44ed13c6d9f7ef5c76f", size = 80867, upload-time = "2026-12-23T21:39:48.223Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b8/2b/3c451215d66baf2bbe665f84b20edb6be50ffaa818688a9f4fd6fc26f1ff/alloconda-0.1.0.tar.gz", hash = "sha256:ef6404619eed54c42e65a7cf53849ffe7145a690f35ca58c0a450c886305ad0e", size = 83762, upload-time = "2026-12-24T00:46:02.5Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/87/26/273f30ec4cf097b0310bae4a632961dd29526554e8c80aea8397db715868/alloconda-0.0.1a9-py3-none-any.whl", hash = "sha256:73c003b71973a2f289844fda0fad03dbedcf9a5caef4c99edd2000f921082558", size = 84844, upload-time = "2026-12-23T21:39:47.056Z" },
+    { url = "https://files.pythonhosted.org/packages/04/1b/2182cf0eaa10b58033659c49f19d250894b05e79db1187ce2a5f8aca73d5/alloconda-0.1.0-py3-none-any.whl", hash = "sha256:276093afc6d0fcf23d7ab1193db070183c40c5f6d52a280ecc5dad771afd7aae", size = 86072, upload-time = "2026-12-24T00:46:01.428Z" },
 ]
 
 [[package]]
@@ -398,7 +398,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "alloconda", marker = "python_full_version >= '3.14'", specifier = "==0.0.1a9" },
+    { name = "alloconda", marker = "python_full_version >= '3.14'", specifier = "==0.1.0" },
     { name = "pytest" },
     { name = "pytest-benchmark" },
 ]
