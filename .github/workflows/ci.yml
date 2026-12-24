@@ -20,7 +20,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.35.3/install
       - name: Run lint
         run: nix develop --command just lint
 
@@ -42,10 +44,32 @@ jobs:
           python-version: '3.15'
           cache-python: true
       - name: Set up Zig
-        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        uses: baskingspot/gh-actions/actions/setup-zig@6e5a35ac8a17242822bdd04249e548485ed0a839 # v0.15.1
         with:
           version: 0.17.1
+      - name: Restore Zig cache
+        id: zig-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/zig
+            ~/.cache/zig-pkg
+            .zig-cache
+            zig-pkg
+          key: zig-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('build.zig.zon') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('build.zig.zon') }}-
       - name: Build wheel
         run: uvx --python 3.15 --from alloconda==0.1.1 alloconda wheel --python-version 3.11 --manylinux 2_28 --arch x86_64
       - name: Run tests
         run: uv run --python ${{ matrix.python-version }} --isolated --no-project --with pytest --with dist/sourcemap-*.whl pytest -v tests
+      - name: Save Zig cache
+        if: github.ref == 'refs/heads/main' && matrix.python-version == '3.15' && steps.zig-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/zig
+            ~/.cache/zig-pkg
+            .zig-cache
+            zig-pkg
+          key: zig-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('build.zig.zon') }}-${{ github.sha }}
