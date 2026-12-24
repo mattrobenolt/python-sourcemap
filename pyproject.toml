@@ -48,6 +48,8 @@ build-backend = "alloconda.build_backend"
 module-name = "_native"
 package-dir = "sourcemap"
 optimize = "fast"
+abi3 = true
+abi3-version = "3.11"
 
 [tool.ruff]
 line-length = 100

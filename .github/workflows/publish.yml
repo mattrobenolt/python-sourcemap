@@ -30,7 +30,7 @@ jobs:
           version: 0.17.1
           use-cache: false
       - name: Build wheels
-        run: uvx --python 3.15 --from alloconda==0.1.0 alloconda wheel-all --include-musllinux --python-version 3.11 --python-version 3.12 --python-version 3.13 --python-version 3.14 --python-version 3.15
+        run: uvx --python 3.15 --from alloconda==0.1.0 alloconda wheel-all --include-musllinux --python-version 3.11
       - name: Build source distribution
         run: uv build --sdist
       - name: Check distributions
@@ -38,7 +38,7 @@ jobs:
       - name: Smoke test (wheel)
         run: |
           uv run --isolated --no-project --python 3.15 \
-            --with dist/sourcemap-*-cp315-cp315-manylinux_2_28_x86_64.whl \
+            --with dist/sourcemap-*-cp311-abi3-manylinux_2_28_x86_64.whl \
             python -c "import sourcemap; assert sourcemap.discover('//# sourceMappingURL=a.map') == 'a.map'; assert len(sourcemap.loads('{\"version\": 3, \"sources\": [\"a.js\"], \"mappings\": \"AAAA\"}')) == 1"
       - name: Smoke test (source distribution)
         run: |
