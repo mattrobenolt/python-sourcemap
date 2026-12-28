@@ -4,7 +4,7 @@ const py = @import("alloconda");
 
 const Index = @import("Index.zig");
 const Parser = @import("Parser.zig");
-const PyToken = @import("PyToken.zig");
+const pytoken = @import("pytoken.zig");
 const Token = @import("Token.zig");
 
 const decode_error = py.exception(
@@ -103,7 +103,7 @@ pub const MODULE = py.module("Native source map decoding core.", .{
     }),
 }).withTypes(.{
     .SourceMapIndex = SourceMapIndex,
-    .Token = PyToken.CLASS,
+    .Token = pytoken.CLASS,
 }).withExceptions(.{
     .DecodeError = decode_error,
     .JsonError = json_error,
@@ -197,7 +197,7 @@ fn makeToken(state: *State, token: Token) !py.OwnedObject {
         const names = try state.namesList();
         name = try names.get(@intCast(token.name_id));
     }
-    return PyToken.fromParts(
+    return pytoken.fromParts(
         @intCast(token.dst_line),
         @intCast(token.dst_col),
         src,
