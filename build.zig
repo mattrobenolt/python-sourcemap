@@ -29,13 +29,15 @@ pub fn build(b: *std.Build) void {
     const lib_step = b.step("lib", "Build the Python extension library");
     lib_step.dependOn(&lib_install.step);
 
+    const testingx = b.dependency("testingx", .{ .target = target });
+
     const core = b.addModule("core", .{
         .root_source_file = b.path("src/core.zig"),
         .target = target,
         .optimize = optimize,
     });
+    core.addImport("testingx", testingx.module("testingx"));
 
-    const testingx = b.dependency("testingx", .{ .target = target });
     const tests = b.addTest(.{
         .root_module = core,
         .test_runner = .{ .path = testingx.path("src/runner.zig"), .mode = .simple },

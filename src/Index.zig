@@ -7,6 +7,8 @@ const Allocator = std.mem.Allocator;
 const MultiArrayList = std.MultiArrayList;
 const testing = std.testing;
 
+const testingx = @import("testingx");
+
 const Token = @import("Token.zig");
 
 const Index = @This();
@@ -167,6 +169,74 @@ test "lookup finds the closest token on a line" {
     try testing.expectEqual(@as(u32, 12), index.lookup(1, 100).?.dst_col);
     try testing.expect(index.lookup(2, 0) == null);
     try testing.expect(index.lookup(1, -1) == null);
+}
+
+test "lookup matches linear scan on random maps" {
+    try testingx.check({}, expectLookupMatchesLinearScan, .{});
+}
+
+fn expectLookupMatchesLinearScan(_: void, gen: *testingx.Gen) anyerror!void {
+    var tokens: [512]Token = undefined;
+    var len: usize = 0;
+    var line_count: u32 = 0;
+    while (gen.more()) {
+        const count = gen.intRangeAtMost(usize, 0, 200);
+        var column = gen.intRangeAtMost(u32, 0, 8);
+        var i: usize = 0;
+        while (i < count and len < tokens.len) : (i += 1) {
+            tokens[len] = .{
+                .dst_line = line_count,
+                .dst_col = column,
+                .src_id = 0,
+                .src_line = 0,
+                .src_col = 0,
+                .name_id = -1,
+            };
+            len += 1;
+            column += gen.intRangeAtMost(u32, 1, 16);
+        }
+        line_count += 1;
+    }
+
+    var index: Index = .init(testing.allocator);
+    defer index.deinit();
+    try setTokens(&index, tokens[0..len]);
+    index.line_count = line_count;
+    try index.buildSearchIndex(index.allocator());
+
+    var position: usize = 0;
+    var line: u32 = 0;
+    while (line < line_count) : (line += 1) {
+        const line_start = position;
+        while (position < len and tokens[position].dst_line == line) position += 1;
+        const line_tokens = tokens[line_start..position];
+        const last: u32 = if (line_tokens.len == 0) 0 else line_tokens[line_tokens.len - 1].dst_col;
+        if (line_tokens.len != 0) {
+            const first: u32 = line_tokens[0].dst_col;
+            try expectLookupMatches(&index, line_tokens, line, @as(i64, first) - 1);
+            try expectLookupMatches(&index, line_tokens, line, first);
+        }
+        try expectLookupMatches(&index, line_tokens, line, last);
+        try expectLookupMatches(&index, line_tokens, line, @as(i64, last) + 1);
+        while (gen.more()) {
+            const target = gen.intRangeAtMost(i64, -1, @as(i64, last) + 2);
+            try expectLookupMatches(&index, line_tokens, line, target);
+        }
+    }
+}
+
+fn expectLookupMatches(
+    index: *const Index,
+    line_tokens: []const Token,
+    line: u32,
+    column: i64,
+) !void {
+    var expected: ?Token = null;
+    for (line_tokens) |token| {
+        if (@as(i64, token.dst_col) <= column) expected = token;
+    }
+    const actual = index.lookup(line, column);
+    try testing.expectEqual(expected, actual);
 }
 
 test "lookup matches linear scan across blocks" {

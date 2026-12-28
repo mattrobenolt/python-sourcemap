@@ -8,8 +8,8 @@
             .hash = "alloconda-0.0.0-tRxrxsXvCQDomkajpm0t8P0T3N5KHl3qw26o-uJhgHBZ",
         },
         .testingx = .{
-            .url = "https://baskingspot.dev/testingx/v0.6.0.tar.gz",
-            .hash = "testingx-0.6.0-ib95-yaGAwC1_nvSTOk8ktbCgVfBtDAVTCjNKgXRxBeo",
+            .url = "https://baskingspot.dev/testingx/v0.7.0.tar.gz",
+            .hash = "testingx-0.7.0-ib95-4v2AwAmagq2tdbOY0n26AVoHg3I8o-B04Dgstum",
         },
     },
     .minimum_zig_version = "0.17.0",
