@@ -3,7 +3,7 @@
 Parse JavaScript source maps. The decoder runs in a native Zig extension, with a
 pure-Python fallback.
 
-*Based on [https://github.com/martine/python-sourcemap](https://github.com/martine/python-sourcemap)*
+*Based on [https://github.com/evmar/python-sourcemap](https://github.com/evmar/python-sourcemap)*
 
 ## Installation
 
